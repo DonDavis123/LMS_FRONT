@@ -7,6 +7,7 @@ import CompanyEditCard from "@/features/platform/components/CompanyEditCard";
 import CompanyStatusBadge from "@/features/platform/components/CompanyStatusBadge";
 import CompanyStatusCard from "@/features/platform/components/CompanyStatusCard";
 import CompanyUsersSection from "@/features/platform/components/CompanyUsersSection";
+import CompanyWhatsAppCard from "@/features/platform/components/CompanyWhatsAppCard";
 import type { Company, CompanyDetail as CompanyDetailData } from "@/features/platform/types/platform.types";
 import { RecordSection } from "@/shared/components/RecordSection";
 import { formatDateTime } from "@/shared/utils/formatDate";
@@ -110,6 +111,8 @@ export default function CompanyDetail({ company, onCompanyChange, onUsersChanged
         onChanged={onUsersChanged}
         onNotify={onNotify}
       />
+
+      <CompanyWhatsAppCard companyId={company.id} onNotify={onNotify} />
 
       <div className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-6 sm:flex-row sm:items-center sm:justify-between">
         <div>

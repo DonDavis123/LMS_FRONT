@@ -1,0 +1,96 @@
+// Mirrors the backend WhatsApp integration (/api/whatsapp/… and
+// /api/platform/companies/{id}/whatsapp/…).
+
+export type WhatsAppAssignmentMode = "SINGLE_OWNER" | "ROTATION";
+
+export type WhatsAppSyncStatus = "SUCCESS" | "PARTIAL" | "FAILED" | "PREVIEW";
+
+/** `""` = the connection has never synced. */
+export type WhatsAppLastSyncStatus = "" | WhatsAppSyncStatus;
+
+export interface WhatsAppOwner {
+  id: string;
+  name: string;
+  position: number;
+}
+
+export interface WhatsAppConnection {
+  is_enabled: boolean;
+  is_paused: boolean;
+  /** Enabled and not paused. */
+  is_running: boolean;
+  whatsapp_number: string;
+  has_key: boolean;
+  lead_source: string;
+  default_status: string;
+  assignment_mode: WhatsAppAssignmentMode;
+  single_owner: WhatsAppOwner | null;
+  rotation_owners: WhatsAppOwner[];
+  /** An owner is set, so imported chats can be approved. */
+  is_configured: boolean;
+  name_prefix: string;
+  next_lead_number: number;
+  first_import_confirmed_at: string | null;
+  last_sync_at: string | null;
+  last_sync_status: WhatsAppLastSyncStatus;
+  last_sync_summary: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+/** What the company's superadmin sees (no provider URL). */
+export type CompanyConnection = WhatsAppConnection;
+
+/** What the platform operator sees. */
+export interface OperatorConnection extends WhatsAppConnection {
+  provider_base_url: string;
+}
+
+/** PUT /platform/companies/{id}/whatsapp/ — any subset. `api_key` only while no key exists. */
+export interface UpdateOperatorConnectionPayload {
+  provider_base_url?: string;
+  whatsapp_number?: string;
+  is_enabled?: boolean;
+  api_key?: string;
+}
+
+export interface TestConnectionResult {
+  ok: boolean;
+  total_chats: number | null;
+  message: string;
+}
+
+/** PUT /whatsapp/connection/ — any subset. `is_paused` is refused while the feature is off. */
+export interface UpdateConnectionPayload {
+  is_paused?: boolean;
+  lead_source?: string;
+  name_prefix?: string;
+  default_status?: string;
+  assignment_mode?: WhatsAppAssignmentMode;
+  single_owner_id?: string | null;
+  /** Ordered; the order is the rotation order. */
+  rotation_owner_ids?: string[];
+}
+
+export interface SyncLog {
+  id: string;
+  started_at: string;
+  finished_at: string | null;
+  status: WhatsAppSyncStatus;
+  found: number;
+  created: number;
+  updated: number;
+  skipped_clients: number;
+  possible_merges: number;
+  failed: number;
+  error_message: string;
+}
+
+export interface FirstImportPreview {
+  found: number;
+  would_create: number;
+  clients: number;
+  possible_merges: number;
+  invalid: number;
+  generated_at: string;
+}
