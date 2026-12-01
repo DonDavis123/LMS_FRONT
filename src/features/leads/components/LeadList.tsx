@@ -353,6 +353,11 @@ export default function LeadList({
                       >
                         {lead.name || "(No name)"}
                       </Link>
+                      {lead.name_pending && (
+                        <span className="ml-2 rounded-full bg-paper px-2.5 py-1 text-xs font-medium text-ink-soft">
+                          Name pending
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-ink-soft">{lead.phone || "—"}</td>
                     <td className="px-4 py-3 text-ink-soft">{lead.email || "—"}</td>

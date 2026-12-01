@@ -2,6 +2,11 @@ import { apiClient } from "@/infrastructure/api/client";
 import type {
   ApproveChatPayload,
   ApproveChatResult,
+  BulkExecutePayload,
+  BulkExecuteResult,
+  BulkPreview,
+  BulkSelection,
+  BulkUndoResult,
   ChatResult,
   CompanyConnection,
   FirstImportPreview,
@@ -145,6 +150,26 @@ export const WhatsAppService = {
   /** POST /whatsapp/inbox/{id}/restore/ — a rejected chat goes back to pending. */
   async restoreChat(id: string): Promise<ChatResult> {
     const { data } = await apiClient.post<ChatResult>(`${WHATSAPP}/inbox/${id}/restore/`);
+    return data;
+  },
+
+  /* ── Inbox bulk ────────────────────────────────────────────────── */
+
+  /** POST /whatsapp/inbox/bulk/preview/ — exact counts for a selection; nothing changes. */
+  async bulkPreview(selection: BulkSelection): Promise<BulkPreview> {
+    const { data } = await apiClient.post<BulkPreview>(`${WHATSAPP}/inbox/bulk/preview/`, selection);
+    return data;
+  },
+
+  /** POST /whatsapp/inbox/bulk/execute/ — 409 COUNT_CHANGED when the numbers moved; 400 over the cap. */
+  async bulkExecute(payload: BulkExecutePayload): Promise<BulkExecuteResult> {
+    const { data } = await apiClient.post<BulkExecuteResult>(`${WHATSAPP}/inbox/bulk/execute/`, payload);
+    return data;
+  },
+
+  /** POST /whatsapp/inbox/bulk/{batchId}/undo/ — 409 if the batch was already undone. */
+  async bulkUndo(batchId: string): Promise<BulkUndoResult> {
+    const { data } = await apiClient.post<BulkUndoResult>(`${WHATSAPP}/inbox/bulk/${batchId}/undo/`);
     return data;
   },
 };

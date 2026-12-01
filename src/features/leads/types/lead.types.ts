@@ -126,6 +126,10 @@ export interface Lead {
   owner: LeadOwner;
   /** True once the lead has been converted — it is then read-only history. */
   is_converted?: boolean;
+  /** WhatsApp leads created from a chat that had no name yet. */
+  name_pending?: boolean;
+  /** When the person first got in touch (detail only; WhatsApp leads). */
+  first_contacted_at?: string | null;
   created_at: string;
   updated_at: string;
 }

@@ -111,6 +111,11 @@ async function handleStatusClick(status: LeadStatus) {
           <div>
             <h1 className="font-serif text-2xl text-fg">
               {lead.name || "(No name)"}
+              {lead.name_pending && (
+                <span className="ml-2 rounded-full bg-paper px-2.5 py-1 align-middle font-sans text-xs font-medium text-ink-soft">
+                  Name pending
+                </span>
+              )}
               {lead.company_name && (
                 <span className="ml-2 text-lg text-ink-soft">- {lead.company_name}</span>
               )}
@@ -242,6 +247,9 @@ async function handleStatusClick(status: LeadStatus) {
 
               <RecordSection title="System Information">
                 <Row label="Created At" value={formatDateTime(lead.created_at)} editable={false} />
+                {lead.first_contacted_at && (
+                  <Row label="First contacted" value={formatDateTime(lead.first_contacted_at)} editable={false} />
+                )}
                 <Row label="Updated At" value={formatDateTime(lead.updated_at)} editable={false} />
               </RecordSection>
               </div>

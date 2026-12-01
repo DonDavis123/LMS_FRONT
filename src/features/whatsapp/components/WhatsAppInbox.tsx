@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, CheckCircle2, RefreshCw, Settings } from "lucide-react";
 import CountryFlag from "@/shared/components/CountryFlag";
@@ -13,6 +13,8 @@ import { splitPhone } from "@/shared/utils/countryCodes";
 import { extractApiError } from "@/shared/utils/apiError";
 import { WhatsAppService } from "@/features/whatsapp/services/WhatsAppService";
 import type {
+  BulkAction,
+  BulkSelection,
   CompanyConnection,
   InboxCounts,
   InboxRow,
@@ -21,6 +23,9 @@ import type {
 } from "@/features/whatsapp/types/whatsapp.types";
 import { formatIst } from "@/features/whatsapp/utils/formatIst";
 import { notifyWhatsAppChanged } from "@/features/whatsapp/hooks/useWhatsAppStatus";
+import { useInboxSelection } from "@/features/whatsapp/hooks/useInboxSelection";
+import WhatsAppBulkBar from "@/features/whatsapp/components/WhatsAppBulkBar";
+import BulkActionModal from "@/features/whatsapp/components/BulkActionModal";
 import ApproveChatModal from "@/features/whatsapp/components/ApproveChatModal";
 import MergeChatModal from "@/features/whatsapp/components/MergeChatModal";
 import RejectChatModal, { REJECT_REASON_LABEL } from "@/features/whatsapp/components/RejectChatModal";
@@ -81,6 +86,7 @@ export default function WhatsAppInbox() {
   const [rejectTarget, setRejectTarget] = useState<InboxRow | null>(null);
   const [mergeTarget, setMergeTarget] = useState<MergeTarget | null>(null);
   const [restoringId, setRestoringId] = useState<string | null>(null);
+  const [bulkSelection, setBulkSelection] = useState<BulkSelection | null>(null);
 
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimer = useRef<number | null>(null);
@@ -172,6 +178,21 @@ export default function WhatsAppInbox() {
     } finally {
       setRestoringId(null);
     }
+  }
+
+  const isPendingTab = state === "pending";
+  const pageIds = useMemo(() => rows.map((row) => row.id), [rows]);
+  const selectionFilters = useMemo(() => ({ search }), [search]);
+  const selection = useInboxSelection({
+    enabled: isPendingTab,
+    pageIds,
+    total: pagination.total,
+    filters: selectionFilters,
+    resetKey: `${state}|${search}|${pageSize}`,
+  });
+
+  function openBulk(action: BulkAction) {
+    setBulkSelection(selection.buildSelection(action));
   }
 
   const tabs: TabItem<InboxState>[] = TAB_ORDER.map((tab) => ({
@@ -269,6 +290,19 @@ export default function WhatsAppInbox() {
 
       {error && <p className="border-b border-line bg-danger-soft px-4 py-3 text-sm text-danger">{error}</p>}
 
+      {isPendingTab && (
+        <WhatsAppBulkBar
+          count={selection.selectedCount}
+          total={selection.total}
+          pageSelected={selection.pageSelected}
+          allMatching={selection.allMatching}
+          onSelectAllMatching={selection.selectAllMatching}
+          onClear={selection.clear}
+          onApprove={() => openBulk("approve")}
+          onReject={() => openBulk("reject")}
+        />
+      )}
+
       {isLoading ? (
         <InboxSkeleton />
       ) : rows.length === 0 ? (
@@ -279,6 +313,20 @@ export default function WhatsAppInbox() {
             <table className="w-full min-w-[900px] text-left text-sm">
               <thead>
                 <tr className="border-b border-line text-xs font-semibold uppercase tracking-wide text-ink-soft">
+                  {isPendingTab && (
+                    <th className="w-10 px-4 py-3">
+                      <input
+                        type="checkbox"
+                        checked={selection.pageSelected}
+                        ref={(el) => {
+                          if (el) el.indeterminate = selection.pagePartlySelected;
+                        }}
+                        onChange={selection.togglePage}
+                        aria-label="Select all chats on this page"
+                        className="h-4 w-4 cursor-pointer accent-slate"
+                      />
+                    </th>
+                  )}
                   <th className="px-4 py-3">Phone</th>
                   <th className="px-4 py-3">First message</th>
                   <th className="px-4 py-3">Arrived</th>
@@ -300,6 +348,9 @@ export default function WhatsAppInbox() {
                     state={state}
                     showLead={showLead}
                     showActions={showActions}
+                    selectable={isPendingTab}
+                    selected={selection.isSelected(row.id)}
+                    onToggleSelect={() => selection.toggleRow(row.id)}
                     canApprove={canApprove}
                     isRestoring={restoringId === row.id}
                     onApprove={() => setApproveTarget(row)}
@@ -322,6 +373,20 @@ export default function WhatsAppInbox() {
             }}
           />
         </>
+      )}
+
+      {bulkSelection && (
+        <BulkActionModal
+          selection={bulkSelection}
+          connection={connection}
+          onClose={(changed) => {
+            setBulkSelection(null);
+            if (changed) {
+              selection.clear();
+              afterAction();
+            }
+          }}
+        />
       )}
 
       {approveTarget && (
@@ -398,6 +463,9 @@ function InboxTableRow({
   state,
   showLead,
   showActions,
+  selectable,
+  selected,
+  onToggleSelect,
   canApprove,
   isRestoring,
   onApprove,
@@ -409,6 +477,9 @@ function InboxTableRow({
   state: InboxState;
   showLead: boolean;
   showActions: boolean;
+  selectable: boolean;
+  selected: boolean;
+  onToggleSelect: () => void;
   canApprove: boolean;
   isRestoring: boolean;
   onApprove: () => void;
@@ -421,6 +492,17 @@ function InboxTableRow({
 
   return (
     <tr className="border-b border-line align-top last:border-0 hover:bg-paper">
+      {selectable && (
+        <td className="w-10 px-4 py-3">
+          <input
+            type="checkbox"
+            checked={selected}
+            onChange={onToggleSelect}
+            aria-label={`Select ${row.phone}`}
+            className="h-4 w-4 cursor-pointer accent-slate"
+          />
+        </td>
+      )}
       <td className="whitespace-nowrap px-4 py-3">
         <span className="flex items-center gap-2 font-medium text-fg">
           <CountryFlag iso={country.iso} />

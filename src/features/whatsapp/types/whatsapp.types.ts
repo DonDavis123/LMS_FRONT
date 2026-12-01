@@ -172,3 +172,76 @@ export interface ChatResult {
 export interface ApproveChatResult extends ChatResult {
   lead: InboxUserRef;
 }
+
+/* ── Bulk approve / reject ─────────────────────────────────────────── */
+
+export type BulkAction = "approve" | "reject";
+
+export interface BulkFilters {
+  search?: string;
+  date_from?: string;
+  date_to?: string;
+  possible_duplicate?: boolean;
+}
+
+/** Either explicit ids, or "every pending chat matching the filters" minus the excluded ones. */
+export type BulkSelection =
+  | { action: BulkAction; ids: string[] }
+  | {
+      action: BulkAction;
+      select_all_matching: true;
+      filters: BulkFilters;
+      excluded_ids: string[];
+    };
+
+export interface BulkPreview {
+  total_matched: number;
+  actionable: number;
+  will_create: number;
+  possible_duplicates_skipped: number;
+  skipped_clients: number;
+  skipped_not_pending: number;
+  over_cap: boolean;
+  cap: number;
+}
+
+export interface BulkApproveSettings {
+  owner_id?: string;
+  use_default_assignment?: boolean;
+  lead_status?: string;
+  lead_source?: string;
+}
+
+export interface BulkRejectSettings {
+  reason: RejectReason;
+  note?: string;
+}
+
+export type BulkExecutePayload = BulkSelection &
+  (BulkApproveSettings | BulkRejectSettings) & { confirm_count: number };
+
+export interface BulkFailure {
+  chat_id: string;
+  reason: string;
+}
+
+export interface BulkExecuteResult {
+  batch_id: string;
+  created: number;
+  rejected: number;
+  possible_duplicates_skipped: number;
+  clients_skipped: number;
+  failed: number;
+  failures: BulkFailure[];
+}
+
+export interface BulkNotUndone {
+  lead_id: string;
+  chat_id: string;
+  reason: string;
+}
+
+export interface BulkUndoResult {
+  undone: number;
+  not_undone: BulkNotUndone[];
+}
