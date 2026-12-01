@@ -1,8 +1,15 @@
 import { apiClient } from "@/infrastructure/api/client";
 import type {
+  ApproveChatPayload,
+  ApproveChatResult,
+  ChatResult,
   CompanyConnection,
   FirstImportPreview,
+  InboxCounts,
+  InboxQuery,
+  InboxResponse,
   OperatorConnection,
+  RejectChatPayload,
   SyncLog,
   TestConnectionResult,
   UpdateConnectionPayload,
@@ -88,6 +95,56 @@ export const WhatsAppService = {
   /** POST /whatsapp/first-import/confirm/ */
   async confirmFirstImport(): Promise<SyncLog> {
     const { data } = await apiClient.post<SyncLog>(`${WHATSAPP}/first-import/confirm/`);
+    return data;
+  },
+
+  /* ── Inbox ─────────────────────────────────────────────────────── */
+
+  /** GET /whatsapp/inbox/ — 403 {detail} while the feature is off. */
+  async getInbox(query: InboxQuery): Promise<InboxResponse> {
+    const params: Record<string, string | number | boolean> = { state: query.state };
+    const search = query.search?.trim();
+    if (search) params.search = search;
+    if (query.page) params.page = query.page;
+    if (query.page_size) params.page_size = query.page_size;
+    if (query.date_from) params.date_from = query.date_from;
+    if (query.date_to) params.date_to = query.date_to;
+    if (query.possible_duplicate) params.possible_duplicate = true;
+
+    const { data } = await apiClient.get<InboxResponse>(`${WHATSAPP}/inbox/`, { params });
+    if (!data || !Array.isArray(data.results) || !data.pagination || !data.counts) {
+      throw new Error("Invalid inbox response from the server.");
+    }
+    return data;
+  },
+
+  /** GET /whatsapp/inbox/summary/ — the counts per state. */
+  async getInboxSummary(): Promise<InboxCounts> {
+    const { data } = await apiClient.get<InboxCounts>(`${WHATSAPP}/inbox/summary/`);
+    return data;
+  },
+
+  /** POST /whatsapp/inbox/{id}/approve/ — 409 may carry `code` and `matched_record`. */
+  async approveChat(id: string, payload: ApproveChatPayload): Promise<ApproveChatResult> {
+    const { data } = await apiClient.post<ApproveChatResult>(`${WHATSAPP}/inbox/${id}/approve/`, payload);
+    return data;
+  },
+
+  /** POST /whatsapp/inbox/{id}/reject/ */
+  async rejectChat(id: string, payload: RejectChatPayload): Promise<ChatResult> {
+    const { data } = await apiClient.post<ChatResult>(`${WHATSAPP}/inbox/${id}/reject/`, payload);
+    return data;
+  },
+
+  /** POST /whatsapp/inbox/{id}/merge/ — only the message is appended to the lead. */
+  async mergeChat(id: string, leadId: string): Promise<ChatResult> {
+    const { data } = await apiClient.post<ChatResult>(`${WHATSAPP}/inbox/${id}/merge/`, { lead_id: leadId });
+    return data;
+  },
+
+  /** POST /whatsapp/inbox/{id}/restore/ — a rejected chat goes back to pending. */
+  async restoreChat(id: string): Promise<ChatResult> {
+    const { data } = await apiClient.post<ChatResult>(`${WHATSAPP}/inbox/${id}/restore/`);
     return data;
   },
 };

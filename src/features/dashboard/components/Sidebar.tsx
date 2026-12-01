@@ -10,6 +10,7 @@ import {
   Handshake,
   Home,
   ListChecks,
+  MessageCircle,
   Phone,
   QrCode,
   ShieldCheck,
@@ -19,6 +20,7 @@ import {
 import type { AuthUser } from "@/features/auth/types/auth.types";
 import { isSuperAdmin } from "@/features/auth/types/auth.types";
 import { CALLS_ENABLED } from "@/features/calls/config";
+import { useWhatsAppStatus } from "@/features/whatsapp/hooks/useWhatsAppStatus";
 
 interface SidebarProps {
   user: AuthUser;
@@ -58,6 +60,7 @@ export default function Sidebar({
   onCloseMobile,
 }: SidebarProps) {
   const pathname = usePathname();
+  const whatsApp = useWhatsAppStatus(isSuperAdmin(user));
   return (
     <>
       {/* Mobile only: dims the page behind the open drawer; tap to dismiss. */}
@@ -164,6 +167,16 @@ export default function Sidebar({
               isActive={pathname.startsWith("/dashboard/lead-form")}
               isCollapsed={isCollapsed}
             />
+            {whatsApp.isEnabled && (
+              <SidebarLink
+                href="/dashboard/whatsapp"
+                icon={MessageCircle}
+                label="WhatsApp"
+                isActive={pathname.startsWith("/dashboard/whatsapp")}
+                isCollapsed={isCollapsed}
+                badge={whatsApp.pending}
+              />
+            )}
           </nav>
         </div>
       )}
@@ -178,13 +191,17 @@ function SidebarLink({
   label,
   isActive,
   isCollapsed,
+  badge = 0,
 }: {
   href: string;
   icon: typeof Home;
   label: string;
   isActive: boolean;
   isCollapsed: boolean;
+  /** Pending count shown as a small pill; hidden at 0, capped at "99+". */
+  badge?: number;
 }) {
+  const badgeText = badge > 99 ? "99+" : String(badge);
   return (
     <Link
       href={href}
@@ -199,6 +216,16 @@ function SidebarLink({
     >
       <Icon size={16} className="shrink-0 transition-transform duration-150 group-hover:scale-110" />
       {!isCollapsed && label}
+      {badge > 0 && (
+        <span
+          aria-label={`${badgeText} pending`}
+          className={`grid min-w-[1.25rem] place-items-center rounded-full bg-danger px-1.5 text-[10px] font-bold leading-5 text-white ${
+            isCollapsed ? "absolute right-1 top-1" : "ml-auto"
+          }`}
+        >
+          {badgeText}
+        </span>
+      )}
     </Link>
   );
 }

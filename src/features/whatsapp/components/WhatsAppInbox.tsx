@@ -1,0 +1,536 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { AlertCircle, CheckCircle2, RefreshCw, Settings } from "lucide-react";
+import CountryFlag from "@/shared/components/CountryFlag";
+import SearchBox from "@/shared/components/SearchBox";
+import ServerPagination from "@/shared/components/ServerPagination";
+import Spinner from "@/shared/components/Spinner";
+import { Tabs, type TabItem } from "@/shared/components/Tabs";
+import type { PaginationMeta } from "@/shared/types/pagination";
+import { splitPhone } from "@/shared/utils/countryCodes";
+import { extractApiError } from "@/shared/utils/apiError";
+import { WhatsAppService } from "@/features/whatsapp/services/WhatsAppService";
+import type {
+  CompanyConnection,
+  InboxCounts,
+  InboxRow,
+  InboxState,
+  MatchedRecord,
+} from "@/features/whatsapp/types/whatsapp.types";
+import { formatIst } from "@/features/whatsapp/utils/formatIst";
+import { notifyWhatsAppChanged } from "@/features/whatsapp/hooks/useWhatsAppStatus";
+import ApproveChatModal from "@/features/whatsapp/components/ApproveChatModal";
+import MergeChatModal from "@/features/whatsapp/components/MergeChatModal";
+import RejectChatModal, { REJECT_REASON_LABEL } from "@/features/whatsapp/components/RejectChatModal";
+
+const DEFAULT_PAGE_SIZE = 20;
+const EMPTY_PAGINATION: PaginationMeta = { page: 1, page_size: DEFAULT_PAGE_SIZE, total: 0, total_pages: 0 };
+const EMPTY_COUNTS: InboxCounts = { pending: 0, approved: 0, rejected: 0, merged: 0, client: 0 };
+
+const TAB_ORDER: { value: InboxState; label: string }[] = [
+  { value: "pending", label: "Pending" },
+  { value: "approved", label: "Approved" },
+  { value: "merged", label: "Merged" },
+  { value: "rejected", label: "Rejected" },
+  { value: "client", label: "Clients" },
+];
+
+const EMPTY_TEXT: Record<InboxState, string> = {
+  pending: "No chats are waiting for review.",
+  approved: "No approved chats yet.",
+  merged: "No merged chats yet.",
+  rejected: "No rejected chats.",
+  client: "No chats from existing clients.",
+};
+
+interface ToastState {
+  kind: "success" | "error";
+  message: string;
+}
+
+interface MergeTarget {
+  chat: InboxRow;
+  lead: MatchedRecord | null;
+}
+
+/**
+ * Superadmin inbox: WhatsApp chats waiting to be verified one at a time
+ * (approve / reject / merge / restore). The backend owns every rule.
+ */
+export default function WhatsAppInbox() {
+  const [connection, setConnection] = useState<CompanyConnection | null>(null);
+  const [isConnectionLoading, setIsConnectionLoading] = useState(true);
+  const [connectionError, setConnectionError] = useState<string | null>(null);
+  const [connectionReloadKey, setConnectionReloadKey] = useState(0);
+
+  const [state, setState] = useState<InboxState>("pending");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+
+  const [rows, setRows] = useState<InboxRow[]>([]);
+  const [pagination, setPagination] = useState<PaginationMeta>(EMPTY_PAGINATION);
+  const [counts, setCounts] = useState<InboxCounts>(EMPTY_COUNTS);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const [approveTarget, setApproveTarget] = useState<InboxRow | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<InboxRow | null>(null);
+  const [mergeTarget, setMergeTarget] = useState<MergeTarget | null>(null);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
+
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const toastTimer = useRef<number | null>(null);
+
+  const showToast = useCallback((kind: ToastState["kind"], message: string) => {
+    if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
+    setToast({ kind, message });
+    toastTimer.current = window.setTimeout(() => setToast(null), kind === "error" ? 5000 : 3000);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
+    };
+  }, []);
+
+  // Whether the feature is on, and the defaults used to prefill the approve form.
+  useEffect(() => {
+    let cancelled = false;
+    setIsConnectionLoading(true);
+    setConnectionError(null);
+
+    WhatsAppService.getConnection()
+      .then((data) => {
+        if (!cancelled) setConnection(data);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setConnectionError(extractApiError(err, "Couldn't load the WhatsApp settings from the server."));
+      })
+      .finally(() => {
+        if (!cancelled) setIsConnectionLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [connectionReloadKey]);
+
+  const isEnabled = connection?.is_enabled === true;
+
+  useEffect(() => {
+    if (!isEnabled) return;
+    let cancelled = false;
+    setIsLoading(true);
+    setError(null);
+
+    WhatsAppService.getInbox({ state, search, page, page_size: pageSize })
+      .then((data) => {
+        if (cancelled) return;
+        setRows(data.results);
+        setPagination(data.pagination);
+        setCounts(data.counts);
+        if (data.pagination.total_pages > 0 && page > data.pagination.total_pages) {
+          setPage(data.pagination.total_pages);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(extractApiError(err, "Couldn't load the inbox from the server."));
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isEnabled, state, search, page, pageSize, refreshKey]);
+
+  const handleSearchChange = useCallback((next: string) => {
+    setSearch(next);
+    setPage(1);
+  }, []);
+
+  /** After any change: refresh the list, the counts and the sidebar badge. */
+  const afterAction = useCallback(() => {
+    setRefreshKey((value) => value + 1);
+    notifyWhatsAppChanged();
+  }, []);
+
+  async function handleRestore(chat: InboxRow) {
+    if (restoringId) return;
+    setRestoringId(chat.id);
+    try {
+      await WhatsAppService.restoreChat(chat.id);
+      showToast("success", `${chat.phone} restored to Pending`);
+      afterAction();
+    } catch (err) {
+      showToast("error", extractApiError(err, "Couldn't restore this chat. Try again."));
+    } finally {
+      setRestoringId(null);
+    }
+  }
+
+  const tabs: TabItem<InboxState>[] = TAB_ORDER.map((tab) => ({
+    value: tab.value,
+    label: `${tab.label} (${counts[tab.value]})`,
+  }));
+
+  const showActions = state === "pending" || state === "rejected";
+  const showLead = state === "approved" || state === "merged";
+  const canApprove = connection?.is_configured === true;
+
+  if (isConnectionLoading) {
+    return (
+      <div className="lp-card lp-list-page">
+        <InboxSkeleton />
+      </div>
+    );
+  }
+
+  if (connectionError || !connection) {
+    return (
+      <div className="lp-card flex items-center justify-between gap-3 bg-danger-soft px-4 py-3 text-sm text-danger">
+        <p>{connectionError ?? "Couldn't load the WhatsApp settings from the server."}</p>
+        <button
+          type="button"
+          onClick={() => setConnectionReloadKey((value) => value + 1)}
+          className="flex shrink-0 items-center gap-1.5 rounded-md border border-danger/30 px-2.5 py-1 text-xs font-semibold transition hover:bg-surface"
+        >
+          <RefreshCw size={12} />
+          Retry
+        </button>
+      </div>
+    );
+  }
+
+  if (!connection.is_enabled) {
+    return (
+      <div className="lp-card px-6 py-10 text-center">
+        <p className="font-serif text-lg text-fg">WhatsApp is not enabled</p>
+        <p className="mt-1 text-sm text-ink-soft">
+          WhatsApp is not enabled for your company. Contact your platform administrator.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="lp-card lp-list-page">
+      <div className="lp-list-head flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-surface px-3 py-2 sm:px-4">
+        <div className="lp-head-title order-1 min-w-0">
+          <h1 className="font-serif text-lg leading-tight text-fg">WhatsApp Inbox</h1>
+          <p className="text-xs text-ink-soft">
+            {pagination.total} {pagination.total === 1 ? "chat" : "chats"} in this tab
+          </p>
+        </div>
+        <div className="lp-head-tools order-3 flex w-full min-w-0 flex-wrap items-center gap-2 sm:order-2 sm:w-auto sm:flex-1 sm:px-2">
+          <SearchBox
+            value={search}
+            onSearchChange={handleSearchChange}
+            placeholder="Search phone, name or message"
+            ariaLabel="Search WhatsApp chats"
+          />
+        </div>
+        <div className="lp-head-actions order-2 ml-auto flex gap-2 sm:order-3">
+          <Link
+            href="/dashboard/whatsapp/settings"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-surface px-3 py-1.5 text-sm font-medium text-fg transition hover:bg-paper active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
+          >
+            <Settings size={14} aria-hidden="true" />
+            Settings
+          </Link>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto px-3 pb-3 sm:px-4">
+        <Tabs
+          tabs={tabs}
+          active={state}
+          onChange={(next) => {
+            setState(next);
+            setPage(1);
+          }}
+        />
+      </div>
+
+      {!connection.is_configured && (
+        <p role="status" className="border-y border-amber/40 bg-amber/10 px-4 py-3 text-sm text-fg">
+          An owner must be set in{" "}
+          <Link href="/dashboard/whatsapp/settings" className="font-medium text-slate hover:underline">
+            WhatsApp settings
+          </Link>{" "}
+          before chats can be approved.
+        </p>
+      )}
+
+      {error && <p className="border-b border-line bg-danger-soft px-4 py-3 text-sm text-danger">{error}</p>}
+
+      {isLoading ? (
+        <InboxSkeleton />
+      ) : rows.length === 0 ? (
+        <EmptyState text={search ? "No chats match your search." : EMPTY_TEXT[state]} isSearch={search.length > 0} />
+      ) : (
+        <>
+          <div className="lp-table-scroll">
+            <table className="w-full min-w-[900px] text-left text-sm">
+              <thead>
+                <tr className="border-b border-line text-xs font-semibold uppercase tracking-wide text-ink-soft">
+                  <th className="px-4 py-3">Phone</th>
+                  <th className="px-4 py-3">First message</th>
+                  <th className="px-4 py-3">Arrived</th>
+                  <th className="px-4 py-3">Name</th>
+                  {showLead && <th className="px-4 py-3">Lead</th>}
+                  <th className="px-4 py-3">Flags</th>
+                  {showActions && (
+                    <th className="lp-sticky-end px-4 py-3" aria-label="Actions">
+                      Actions
+                    </th>
+                  )}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <InboxTableRow
+                    key={row.id}
+                    row={row}
+                    state={state}
+                    showLead={showLead}
+                    showActions={showActions}
+                    canApprove={canApprove}
+                    isRestoring={restoringId === row.id}
+                    onApprove={() => setApproveTarget(row)}
+                    onReject={() => setRejectTarget(row)}
+                    onMerge={() => setMergeTarget({ chat: row, lead: null })}
+                    onRestore={() => void handleRestore(row)}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <ServerPagination
+            pagination={pagination}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={(next) => {
+              setPageSize(next);
+              setPage(1);
+            }}
+          />
+        </>
+      )}
+
+      {approveTarget && (
+        <ApproveChatModal
+          key={approveTarget.id}
+          chat={approveTarget}
+          connection={connection}
+          onClose={() => setApproveTarget(null)}
+          onApproved={(leadName) => {
+            setApproveTarget(null);
+            showToast("success", `Approved — lead "${leadName}" created`);
+            afterAction();
+          }}
+          onChanged={afterAction}
+          onMergeInstead={(chat, lead) => {
+            setApproveTarget(null);
+            setMergeTarget({ chat, lead });
+          }}
+        />
+      )}
+
+      {rejectTarget && (
+        <RejectChatModal
+          key={rejectTarget.id}
+          chat={rejectTarget}
+          onClose={() => setRejectTarget(null)}
+          onRejected={() => {
+            const phone = rejectTarget.phone;
+            setRejectTarget(null);
+            showToast("success", `${phone} rejected`);
+            afterAction();
+          }}
+        />
+      )}
+
+      {mergeTarget && (
+        <MergeChatModal
+          key={mergeTarget.chat.id}
+          chat={mergeTarget.chat}
+          initialLead={mergeTarget.lead ? { id: mergeTarget.lead.id, name: mergeTarget.lead.name } : null}
+          onClose={() => setMergeTarget(null)}
+          onMerged={(leadName) => {
+            setMergeTarget(null);
+            showToast("success", `Message added to ${leadName || "the lead"}`);
+            afterAction();
+          }}
+        />
+      )}
+
+      <div aria-live="polite" role="status">
+        {toast && (
+          <div
+            className={`fixed bottom-6 right-6 z-[60] flex max-w-[calc(100vw-3rem)] items-center gap-2 rounded-md border px-4 py-3 text-sm font-medium shadow-lg animate-toast-in ${
+              toast.kind === "success"
+                ? "border-success/30 bg-success-soft text-success"
+                : "border-danger/30 bg-danger-soft text-danger"
+            }`}
+          >
+            {toast.kind === "success" ? (
+              <CheckCircle2 size={16} className="shrink-0 animate-pop-in" />
+            ) : (
+              <AlertCircle size={16} className="shrink-0" />
+            )}
+            {toast.message}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function InboxTableRow({
+  row,
+  state,
+  showLead,
+  showActions,
+  canApprove,
+  isRestoring,
+  onApprove,
+  onReject,
+  onMerge,
+  onRestore,
+}: {
+  row: InboxRow;
+  state: InboxState;
+  showLead: boolean;
+  showActions: boolean;
+  canApprove: boolean;
+  isRestoring: boolean;
+  onApprove: () => void;
+  onReject: () => void;
+  onMerge: () => void;
+  onRestore: () => void;
+}) {
+  const { country, national } = splitPhone(row.phone);
+  const rejectReason = row.reject_reason ? REJECT_REASON_LABEL[row.reject_reason] ?? row.reject_reason : "";
+
+  return (
+    <tr className="border-b border-line align-top last:border-0 hover:bg-paper">
+      <td className="whitespace-nowrap px-4 py-3">
+        <span className="flex items-center gap-2 font-medium text-fg">
+          <CountryFlag iso={country.iso} />
+          {row.phone.startsWith("+") ? `+${country.dial} ${national}` : row.phone}
+        </span>
+      </td>
+      <td className="max-w-xs px-4 py-3 text-ink-soft">
+        <p className="line-clamp-2 break-words" title={row.first_message}>
+          {row.first_message || "—"}
+        </p>
+      </td>
+      <td className="whitespace-nowrap px-4 py-3 text-ink-soft">{formatIst(row.first_message_at) || "—"}</td>
+      <td className="px-4 py-3 text-fg">{row.temp_name || "—"}</td>
+      {showLead && (
+        <td className="px-4 py-3">
+          {row.lead ? (
+            <Link href={`/dashboard/leads/${row.lead.id}`} className="font-medium text-slate hover:underline">
+              {row.lead.name || "(No name)"}
+            </Link>
+          ) : (
+            <span className="text-ink-soft">—</span>
+          )}
+        </td>
+      )}
+      <td className="px-4 py-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {row.possible_duplicate && (
+            <span
+              title={row.matched_record ? `Matches ${row.matched_record.name}` : undefined}
+              className="rounded-full bg-amber/20 px-2.5 py-1 text-xs font-medium text-amber-dark"
+            >
+              Possible duplicate
+            </span>
+          )}
+          {state === "client" && (
+            <span className="text-sm text-fg">{row.matched_record?.name || "Existing client"}</span>
+          )}
+          {state === "rejected" && rejectReason && (
+            <span title={row.reject_note || undefined} className="rounded-full bg-paper px-2.5 py-1 text-xs font-medium text-ink-soft">
+              {rejectReason}
+            </span>
+          )}
+          {!row.possible_duplicate && state !== "client" && !(state === "rejected" && rejectReason) && (
+            <span className="text-ink-soft">—</span>
+          )}
+        </div>
+      </td>
+      {showActions && (
+        <td className="lp-sticky-end px-4 py-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {state === "pending" && (
+              <>
+                <button
+                  type="button"
+                  onClick={onApprove}
+                  disabled={!canApprove}
+                  title={canApprove ? undefined : "An owner must be set in WhatsApp settings first"}
+                  className="rounded-md bg-ink px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-ink-2 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Approve
+                </button>
+                <button
+                  type="button"
+                  onClick={onReject}
+                  className="rounded-md border border-danger/40 bg-danger-soft px-3 py-1.5 text-xs font-semibold text-danger transition hover:opacity-90 active:scale-[0.98]"
+                >
+                  Reject
+                </button>
+                <button
+                  type="button"
+                  onClick={onMerge}
+                  className="rounded-md border border-line px-3 py-1.5 text-xs font-medium text-fg transition hover:bg-paper active:scale-[0.98]"
+                >
+                  Merge
+                </button>
+              </>
+            )}
+            {state === "rejected" && (
+              <button
+                type="button"
+                onClick={onRestore}
+                disabled={isRestoring}
+                className="flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-xs font-medium text-fg transition hover:bg-paper active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isRestoring && <Spinner size="sm" />}
+                Restore
+              </button>
+            )}
+          </div>
+        </td>
+      )}
+    </tr>
+  );
+}
+
+function InboxSkeleton() {
+  return (
+    <div className="space-y-3 p-4">
+      {Array.from({ length: 5 }).map((_, i) => (
+        <div key={i} className="h-10 animate-shimmer rounded-md" />
+      ))}
+    </div>
+  );
+}
+
+function EmptyState({ text, isSearch }: { text: string; isSearch: boolean }) {
+  return (
+    <div className="flex flex-col items-center gap-2 px-4 py-16 text-center animate-scale-in">
+      <p className="font-serif text-lg text-fg">{isSearch ? "No chats match your search" : "Nothing here"}</p>
+      <p className="max-w-sm text-sm text-ink-soft">{text}</p>
+    </div>
+  );
+}

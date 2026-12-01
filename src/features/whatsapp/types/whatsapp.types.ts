@@ -1,3 +1,5 @@
+import type { PaginationMeta } from "@/shared/types/pagination";
+
 // Mirrors the backend WhatsApp integration (/api/whatsapp/… and
 // /api/platform/companies/{id}/whatsapp/…).
 
@@ -93,4 +95,80 @@ export interface FirstImportPreview {
   possible_merges: number;
   invalid: number;
   generated_at: string;
+}
+
+/* ── Inbox ─────────────────────────────────────────────────────────── */
+
+export type InboxState = "pending" | "approved" | "rejected" | "merged" | "client";
+
+export type RejectReason = "JOB_APPLICANT" | "SPAM" | "NOT_INTERESTED" | "OTHER";
+
+export interface MatchedRecord {
+  type: "lead" | "contact" | "account";
+  id: string;
+  name: string;
+}
+
+export interface InboxUserRef {
+  id: string;
+  name: string;
+}
+
+export interface InboxRow {
+  id: string;
+  /** E.164, e.g. "+919876543210". */
+  phone: string;
+  first_message: string;
+  first_message_at: string | null;
+  last_message: string;
+  last_message_at: string | null;
+  temp_name: string;
+  number: string;
+  state: InboxState;
+  possible_duplicate: boolean;
+  matched_record: MatchedRecord | null;
+  lead: InboxUserRef | null;
+  reject_reason: RejectReason | "" | null;
+  reject_note: string;
+  reviewed_by: InboxUserRef | null;
+  reviewed_at: string | null;
+  batch_id: string | null;
+}
+
+export type InboxCounts = Record<InboxState, number>;
+
+export interface InboxResponse {
+  results: InboxRow[];
+  pagination: PaginationMeta;
+  counts: InboxCounts;
+}
+
+export interface InboxQuery {
+  state: InboxState;
+  search?: string;
+  page?: number;
+  page_size?: number;
+  date_from?: string;
+  date_to?: string;
+  possible_duplicate?: boolean;
+}
+
+export interface ApproveChatPayload {
+  name?: string;
+  owner_id?: string;
+  lead_status?: string;
+  lead_source?: string;
+}
+
+export interface RejectChatPayload {
+  reason: RejectReason;
+  note?: string;
+}
+
+export interface ChatResult {
+  chat: InboxRow;
+}
+
+export interface ApproveChatResult extends ChatResult {
+  lead: InboxUserRef;
 }
