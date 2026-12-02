@@ -272,13 +272,17 @@ export default function WhatsAppInbox() {
             {pagination.total} {pagination.total === 1 ? "chat" : "chats"} in this tab
           </p>
         </div>
-        <div className="lp-head-tools order-3 flex w-full min-w-0 flex-wrap items-center gap-2 sm:order-2 sm:w-auto sm:flex-1 sm:px-2 min-[1700px]:order-3">
+        {/* The search box normally grows on focus; here it stays fixed on desktop
+            (lg:[&>div:first-child]:w-80!) so the date chips beside it never jump
+            to a second line when it is clicked. */}
+        <div className="lp-head-tools order-3 flex w-full min-w-0 flex-wrap items-center gap-2 sm:order-2 sm:w-auto sm:flex-1 sm:px-2 min-[1700px]:order-3 lg:[&>div:first-child]:w-80!">
           <SearchBox
             value={search}
             onSearchChange={handleSearchChange}
             placeholder="Search phone, name or message"
             ariaLabel="Search WhatsApp chats"
           />
+          <DateRangeFilter value={dateRange} onChange={handleDateRangeChange} label="First message" inline />
         </div>
         <div className="lp-head-actions order-2 ml-auto flex gap-2 sm:order-3 min-[1700px]:order-4">
           <Link
@@ -305,7 +309,6 @@ export default function WhatsAppInbox() {
           />
         </div>
       </div>
-      <DateRangeFilter value={dateRange} onChange={handleDateRangeChange} label="First message" />
 
       {!connection.is_configured && (
         <p role="status" className="shrink-0 border-y border-amber/40 bg-amber/10 px-4 py-3 text-sm text-fg">
