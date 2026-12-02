@@ -248,7 +248,7 @@ export default function WhatsAppInbox() {
             {pagination.total} {pagination.total === 1 ? "chat" : "chats"} in this tab
           </p>
         </div>
-        <div className="lp-head-tools order-3 flex w-full min-w-0 flex-wrap items-center gap-2 sm:order-2 sm:w-auto sm:flex-1 sm:px-2">
+        <div className="lp-head-tools order-3 flex w-full min-w-0 flex-wrap items-center gap-2 sm:order-2 sm:w-auto sm:flex-1 sm:px-2 min-[1700px]:order-3">
           <SearchBox
             value={search}
             onSearchChange={handleSearchChange}
@@ -256,7 +256,7 @@ export default function WhatsAppInbox() {
             ariaLabel="Search WhatsApp chats"
           />
         </div>
-        <div className="lp-head-actions order-2 ml-auto flex gap-2 sm:order-3">
+        <div className="lp-head-actions order-2 ml-auto flex gap-2 sm:order-3 min-[1700px]:order-4">
           <Link
             href="/dashboard/whatsapp/settings"
             className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-surface px-3 py-1.5 text-sm font-medium text-fg transition hover:bg-paper active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
@@ -265,21 +265,21 @@ export default function WhatsAppInbox() {
             Settings
           </Link>
         </div>
-      </div>
-
-      {/* shrink-0: this row has overflow-x-auto, so without it the card's flex
-          column squeezes the tabs to nothing while the list below is loading.
-          The vertical padding keeps the tab thumb's shadow / focus ring from
-          being clipped by the scroll container. */}
-      <div className="shrink-0 overflow-x-auto border-b border-line px-3 py-3 sm:px-4 [&>div]:mt-0">
-        <Tabs
-          tabs={tabs}
-          active={state}
-          onChange={(next) => {
-            setState(next);
-            setPage(1);
-          }}
-        />
+        {/* Tabs share the header bar on wide screens (saves a whole row of
+            vertical space for the table) and drop to their own row below
+            that. shrink-0 + vertical padding: the row has overflow-x-auto,
+            so without them the card's flex column can squeeze the tabs or
+            clip the active thumb's shadow / focus ring. */}
+        <div className="order-4 w-full shrink-0 overflow-x-auto py-1 min-[1700px]:order-2 min-[1700px]:w-auto min-[1700px]:overflow-visible [&>div]:mt-0">
+          <Tabs
+            tabs={tabs}
+            active={state}
+            onChange={(next) => {
+              setState(next);
+              setPage(1);
+            }}
+          />
+        </div>
       </div>
 
       {!connection.is_configured && (
@@ -322,7 +322,7 @@ export default function WhatsAppInbox() {
               <thead>
                 <tr className="border-b border-line text-xs font-semibold uppercase tracking-wide text-ink-soft">
                   {isPendingTab && (
-                    <th className="w-10 px-4 py-3">
+                    <th className="w-10 px-4 py-2">
                       <input
                         type="checkbox"
                         checked={selection.pageSelected}
@@ -335,14 +335,14 @@ export default function WhatsAppInbox() {
                       />
                     </th>
                   )}
-                  <th className="px-4 py-3">Phone</th>
-                  <th className="px-4 py-3">First message</th>
-                  <th className="px-4 py-3">Arrived</th>
-                  <th className="px-4 py-3">Name</th>
-                  {showLead && <th className="px-4 py-3">Lead</th>}
-                  <th className="px-4 py-3">Flags</th>
+                  <th className="px-4 py-2">Phone</th>
+                  <th className="px-4 py-2">First message</th>
+                  <th className="px-4 py-2">Arrived</th>
+                  <th className="px-4 py-2">Name</th>
+                  {showLead && <th className="px-4 py-2">Lead</th>}
+                  <th className="px-4 py-2">Flags</th>
                   {showActions && (
-                    <th className="lp-sticky-end px-4 py-3" aria-label="Actions">
+                    <th className="lp-sticky-end px-4 py-2" aria-label="Actions">
                       Actions
                     </th>
                   )}
