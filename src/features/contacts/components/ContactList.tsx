@@ -91,6 +91,7 @@ export default function ContactList({
       { field: "name", label: "Contact Name", type: "text" },
       { field: "account_name", label: "Company", type: "text" },
       { field: "email", label: "Email", type: "text" },
+      { field: "phone", label: "Phone", type: "text" },
       { field: "mobile", label: "Mobile", type: "text" },
       { field: "department", label: "Department", type: "text" },
       { field: "mailing_city", label: "City", type: "text" },
