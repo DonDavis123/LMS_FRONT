@@ -267,7 +267,11 @@ export default function WhatsAppInbox() {
         </div>
       </div>
 
-      <div className="overflow-x-auto px-3 pb-3 sm:px-4">
+      {/* shrink-0: this row has overflow-x-auto, so without it the card's flex
+          column squeezes the tabs to nothing while the list below is loading.
+          The vertical padding keeps the tab thumb's shadow / focus ring from
+          being clipped by the scroll container. */}
+      <div className="shrink-0 overflow-x-auto border-b border-line px-3 py-3 sm:px-4 [&>div]:mt-0">
         <Tabs
           tabs={tabs}
           active={state}
@@ -279,7 +283,7 @@ export default function WhatsAppInbox() {
       </div>
 
       {!connection.is_configured && (
-        <p role="status" className="border-y border-amber/40 bg-amber/10 px-4 py-3 text-sm text-fg">
+        <p role="status" className="shrink-0 border-y border-amber/40 bg-amber/10 px-4 py-3 text-sm text-fg">
           An owner must be set in{" "}
           <Link href="/dashboard/whatsapp/settings" className="font-medium text-slate hover:underline">
             WhatsApp settings
@@ -288,7 +292,7 @@ export default function WhatsAppInbox() {
         </p>
       )}
 
-      {error && <p className="border-b border-line bg-danger-soft px-4 py-3 text-sm text-danger">{error}</p>}
+      {error && <p className="shrink-0 border-b border-line bg-danger-soft px-4 py-3 text-sm text-danger">{error}</p>}
 
       {isPendingTab && (
         <WhatsAppBulkBar
@@ -304,9 +308,13 @@ export default function WhatsAppInbox() {
       )}
 
       {isLoading ? (
-        <InboxSkeleton />
+        <div className="min-h-[14rem] flex-1 overflow-hidden">
+          <InboxSkeleton />
+        </div>
       ) : rows.length === 0 ? (
-        <EmptyState text={search ? "No chats match your search." : EMPTY_TEXT[state]} isSearch={search.length > 0} />
+        <div className="flex min-h-[14rem] flex-1 items-center justify-center">
+          <EmptyState text={search ? "No chats match your search." : EMPTY_TEXT[state]} isSearch={search.length > 0} />
+        </div>
       ) : (
         <>
           <div className="lp-table-scroll">

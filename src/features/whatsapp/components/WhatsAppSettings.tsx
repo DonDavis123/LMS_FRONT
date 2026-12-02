@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { AlertCircle, AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, MessageCircle, RefreshCw, X } from "lucide-react";
+import Link from "next/link";
+import { AlertCircle, AlertTriangle, ArrowLeft, CheckCircle2, ChevronDown, ChevronUp, MessageCircle, RefreshCw, X } from "lucide-react";
 import Select, { type SelectOption } from "@/shared/components/Select";
 import Spinner from "@/shared/components/Spinner";
 import Switch from "@/shared/components/Switch";
@@ -194,14 +195,23 @@ export default function WhatsAppSettings() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
-      <div className="flex items-center gap-3">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-light text-slate">
-          <MessageCircle size={20} />
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-light text-slate">
+            <MessageCircle size={20} />
+          </div>
+          <div className="min-w-0">
+            <h1 className="font-serif text-2xl text-fg">WhatsApp settings</h1>
+            <p className="text-sm text-ink-soft">How your WhatsApp chats are imported and assigned as leads.</p>
+          </div>
         </div>
-        <div className="min-w-0">
-          <h1 className="font-serif text-2xl text-fg">WhatsApp settings</h1>
-          <p className="text-sm text-ink-soft">How your WhatsApp chats are imported and assigned as leads.</p>
-        </div>
+        <Link
+          href="/dashboard/whatsapp"
+          className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-surface px-3 py-1.5 text-sm font-medium text-fg transition hover:bg-paper active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
+        >
+          <ArrowLeft size={14} aria-hidden="true" />
+          Back to inbox
+        </Link>
       </div>
 
       {loadError ? (
