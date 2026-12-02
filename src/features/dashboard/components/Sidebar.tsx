@@ -144,6 +144,16 @@ export default function Sidebar({
             </p>
           )}
           <nav className="space-y-0.5">
+            {whatsApp.isEnabled && (
+              <SidebarLink
+                href="/dashboard/whatsapp"
+                icon={MessageCircle}
+                label="WhatsApp"
+                isActive={pathname.startsWith("/dashboard/whatsapp")}
+                isCollapsed={isCollapsed}
+                badge={whatsApp.pending}
+              />
+            )}
             <SidebarLink
               href="/dashboard/users"
               icon={ShieldCheck}
@@ -165,16 +175,6 @@ export default function Sidebar({
               isActive={pathname.startsWith("/dashboard/lead-form")}
               isCollapsed={isCollapsed}
             />
-            {whatsApp.isEnabled && (
-              <SidebarLink
-                href="/dashboard/whatsapp"
-                icon={MessageCircle}
-                label="WhatsApp"
-                isActive={pathname.startsWith("/dashboard/whatsapp")}
-                isCollapsed={isCollapsed}
-                badge={whatsApp.pending}
-              />
-            )}
           </nav>
         </div>
       )}
