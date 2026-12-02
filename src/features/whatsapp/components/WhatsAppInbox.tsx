@@ -4,12 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, CheckCircle2, RefreshCw, Settings } from "lucide-react";
 import CountryFlag from "@/shared/components/CountryFlag";
+import DateRangeFilter from "@/shared/components/DateRangeFilter";
 import SearchBox from "@/shared/components/SearchBox";
 import ServerPagination from "@/shared/components/ServerPagination";
 import Spinner from "@/shared/components/Spinner";
 import { Tabs, type TabItem } from "@/shared/components/Tabs";
 import type { PaginationMeta } from "@/shared/types/pagination";
 import { splitPhone } from "@/shared/utils/countryCodes";
+import { EMPTY_DATE_RANGE, hasDateRange, type DateRange } from "@/shared/utils/dateRangeFilter";
 import { extractApiError } from "@/shared/utils/apiError";
 import { WhatsAppService } from "@/features/whatsapp/services/WhatsAppService";
 import type {
@@ -72,6 +74,8 @@ export default function WhatsAppInbox() {
 
   const [state, setState] = useState<InboxState>("pending");
   const [search, setSearch] = useState("");
+  // Off by default: every chat shows until a date or quick range is chosen.
+  const [dateRange, setDateRange] = useState<DateRange>(EMPTY_DATE_RANGE);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
 
@@ -133,7 +137,14 @@ export default function WhatsAppInbox() {
     setIsLoading(true);
     setError(null);
 
-    WhatsAppService.getInbox({ state, search, page, page_size: pageSize })
+    WhatsAppService.getInbox({
+      state,
+      search,
+      page,
+      page_size: pageSize,
+      date_from: dateRange.from || undefined,
+      date_to: dateRange.to || undefined,
+    })
       .then((data) => {
         if (cancelled) return;
         setRows(data.results);
@@ -153,10 +164,15 @@ export default function WhatsAppInbox() {
     return () => {
       cancelled = true;
     };
-  }, [isEnabled, state, search, page, pageSize, refreshKey]);
+  }, [isEnabled, state, search, dateRange, page, pageSize, refreshKey]);
 
   const handleSearchChange = useCallback((next: string) => {
     setSearch(next);
+    setPage(1);
+  }, []);
+
+  const handleDateRangeChange = useCallback((next: DateRange) => {
+    setDateRange(next);
     setPage(1);
   }, []);
 
@@ -182,13 +198,20 @@ export default function WhatsAppInbox() {
 
   const isPendingTab = state === "pending";
   const pageIds = useMemo(() => rows.map((row) => row.id), [rows]);
-  const selectionFilters = useMemo(() => ({ search }), [search]);
+  const selectionFilters = useMemo(
+    () => ({
+      search,
+      date_from: dateRange.from || undefined,
+      date_to: dateRange.to || undefined,
+    }),
+    [search, dateRange.from, dateRange.to],
+  );
   const selection = useInboxSelection({
     enabled: isPendingTab,
     pageIds,
     total: pagination.total,
     filters: selectionFilters,
-    resetKey: `${state}|${search}|${pageSize}`,
+    resetKey: `${state}|${search}|${dateRange.from}|${dateRange.to}|${pageSize}`,
   });
 
   function openBulk(action: BulkAction) {
@@ -200,6 +223,7 @@ export default function WhatsAppInbox() {
     label: `${tab.label} (${counts[tab.value]})`,
   }));
 
+  const isFiltered = search.length > 0 || hasDateRange(dateRange);
   const showActions = state === "pending" || state === "rejected";
   const showLead = state === "approved" || state === "merged";
   const canApprove = connection?.is_configured === true;
@@ -281,6 +305,7 @@ export default function WhatsAppInbox() {
           />
         </div>
       </div>
+      <DateRangeFilter value={dateRange} onChange={handleDateRangeChange} label="First message" />
 
       {!connection.is_configured && (
         <p role="status" className="shrink-0 border-y border-amber/40 bg-amber/10 px-4 py-3 text-sm text-fg">
@@ -313,7 +338,10 @@ export default function WhatsAppInbox() {
         </div>
       ) : rows.length === 0 ? (
         <div className="flex min-h-[14rem] flex-1 items-center justify-center">
-          <EmptyState text={search ? "No chats match your search." : EMPTY_TEXT[state]} isSearch={search.length > 0} />
+          <EmptyState
+            text={isFiltered ? "No chats match your search or dates." : EMPTY_TEXT[state]}
+            isSearch={isFiltered}
+          />
         </div>
       ) : (
         <>
@@ -619,7 +647,7 @@ function InboxSkeleton() {
 function EmptyState({ text, isSearch }: { text: string; isSearch: boolean }) {
   return (
     <div className="flex flex-col items-center gap-2 px-4 py-16 text-center animate-scale-in">
-      <p className="font-serif text-lg text-fg">{isSearch ? "No chats match your search" : "Nothing here"}</p>
+      <p className="font-serif text-lg text-fg">{isSearch ? "No matching chats" : "Nothing here"}</p>
       <p className="max-w-sm text-sm text-ink-soft">{text}</p>
     </div>
   );
