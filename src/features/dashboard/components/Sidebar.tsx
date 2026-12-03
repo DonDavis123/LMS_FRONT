@@ -17,7 +17,7 @@ import {
   Users as UsersIcon,
 } from "lucide-react";
 import type { AuthUser } from "@/features/auth/types/auth.types";
-import { isSuperAdmin } from "@/features/auth/types/auth.types";
+import { isAdmin, isSuperAdmin } from "@/features/auth/types/auth.types";
 import { CALLS_ENABLED } from "@/features/calls/config";
 import { useWhatsAppStatus } from "@/features/whatsapp/hooks/useWhatsAppStatus";
 
@@ -58,7 +58,7 @@ export default function Sidebar({
   onCloseMobile,
 }: SidebarProps) {
   const pathname = usePathname();
-  const whatsApp = useWhatsAppStatus(isSuperAdmin(user));
+  const whatsApp = useWhatsAppStatus(isAdmin(user));
   return (
     <>
       {/* Mobile only: dims the page behind the open drawer; tap to dismiss. */}
@@ -136,7 +136,7 @@ export default function Sidebar({
         </nav>
       </div>
 
-      {isSuperAdmin(user) && (
+      {(isSuperAdmin(user) || whatsApp.isEnabled) && (
         <div className="mt-4 px-3 md:mt-6">
           {!isCollapsed && (
             <p className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-ink-soft">
@@ -154,27 +154,31 @@ export default function Sidebar({
                 badge={whatsApp.pending}
               />
             )}
-            <SidebarLink
-              href="/dashboard/users"
-              icon={ShieldCheck}
-              label="Users"
-              isActive={pathname.startsWith("/dashboard/users")}
-              isCollapsed={isCollapsed}
-            />
-            <SidebarLink
-              href="/dashboard/dropdown-options"
-              icon={ListChecks}
-              label="Dropdown Options"
-              isActive={pathname.startsWith("/dashboard/dropdown-options")}
-              isCollapsed={isCollapsed}
-            />
-            <SidebarLink
-              href="/dashboard/lead-form"
-              icon={QrCode}
-              label="Lead Form"
-              isActive={pathname.startsWith("/dashboard/lead-form")}
-              isCollapsed={isCollapsed}
-            />
+            {isSuperAdmin(user) && (
+              <>
+                <SidebarLink
+                  href="/dashboard/users"
+                  icon={ShieldCheck}
+                  label="Users"
+                  isActive={pathname.startsWith("/dashboard/users")}
+                  isCollapsed={isCollapsed}
+                />
+                <SidebarLink
+                  href="/dashboard/dropdown-options"
+                  icon={ListChecks}
+                  label="Dropdown Options"
+                  isActive={pathname.startsWith("/dashboard/dropdown-options")}
+                  isCollapsed={isCollapsed}
+                />
+                <SidebarLink
+                  href="/dashboard/lead-form"
+                  icon={QrCode}
+                  label="Lead Form"
+                  isActive={pathname.startsWith("/dashboard/lead-form")}
+                  isCollapsed={isCollapsed}
+                />
+              </>
+            )}
           </nav>
         </div>
       )}

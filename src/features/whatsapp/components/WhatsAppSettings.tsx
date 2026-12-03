@@ -31,7 +31,7 @@ interface ToastState {
 const SYSTEM_NONE = "None";
 
 /**
- * Superadmin screen for the company's WhatsApp connection: sync status,
+ * Admin/superadmin screen for the company's WhatsApp connection: sync status,
  * lead defaults, assignment and the recent sync log. The platform operator
  * connects the number; this screen only manages how chats become leads.
  */

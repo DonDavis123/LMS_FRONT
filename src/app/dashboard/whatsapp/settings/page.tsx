@@ -1,12 +1,12 @@
 "use client";
 
 import WhatsAppSettings from "@/features/whatsapp/components/WhatsAppSettings";
-import { useRequireSuperAdmin } from "@/features/auth/hooks/useRequireSuperAdmin";
+import { useRequireAdmin } from "@/features/auth/hooks/useRequireAdmin";
 
 export default function WhatsAppSettingsPage() {
-  // Superadmin-only: anyone else is redirected to /dashboard. The backend
+  // Admin and superadmin only: anyone else is redirected to /dashboard. The backend
   // enforces the same rule on every request.
-  const { isAllowed } = useRequireSuperAdmin();
+  const { isAllowed } = useRequireAdmin();
 
   if (!isAllowed) return null;
 

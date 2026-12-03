@@ -63,7 +63,7 @@ interface MergeTarget {
 }
 
 /**
- * Superadmin inbox: WhatsApp chats waiting to be verified one at a time
+ * Admin/superadmin inbox: WhatsApp chats waiting to be verified one at a time
  * (approve / reject / merge / restore). The backend owns every rule.
  */
 export default function WhatsAppInbox() {

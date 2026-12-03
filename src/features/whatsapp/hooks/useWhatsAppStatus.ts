@@ -39,7 +39,7 @@ interface WhatsAppStatus {
 
 /**
  * Whether WhatsApp is enabled and how many chats are pending. Pass `active`
- * false (non-superadmins) and nothing is requested.
+ * false (non-admins) and nothing is requested.
  */
 export function useWhatsAppStatus(active: boolean): WhatsAppStatus {
   const [isEnabled, setIsEnabled] = useState(false);
