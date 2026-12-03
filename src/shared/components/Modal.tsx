@@ -4,6 +4,10 @@ import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
+// Open modals, oldest first. Escape only closes the top one, so a modal opened
+// from inside another (e.g. Create Task from the call form) doesn't take its parent down too.
+const openModals: symbol[] = [];
+
 interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -30,14 +34,18 @@ export default function Modal({
 }: ModalProps) {
   useEffect(() => {
     if (!isOpen) return;
+    const id = Symbol("modal");
+    openModals.push(id);
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && openModals[openModals.length - 1] === id) onClose();
     }
     document.addEventListener("keydown", handleKeyDown);
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
+      const index = openModals.indexOf(id);
+      if (index !== -1) openModals.splice(index, 1);
       document.body.style.overflow = previousOverflow;
     };
   }, [isOpen, onClose]);
