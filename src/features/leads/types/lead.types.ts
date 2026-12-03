@@ -40,6 +40,7 @@ export const LEAD_STATUSES = [
   "Not Contacted",
   "Pre-Qualified",
   "Not Qualified",
+  "Closed",
 ] as const;
 
 /** Any option text the company has configured (not only the built-in ones). */

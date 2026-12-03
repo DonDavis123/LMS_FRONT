@@ -19,6 +19,20 @@ const EMPTY_PAGINATION: PaginationMeta = {
   total_pages: 0,
 };
 
+/** True when a Lead Status filter positively picks "Closed" (the only way closed leads are listed). */
+function filtersSelectClosed(filters: FilterCondition[]): boolean {
+  return filters.some((condition) => {
+    if (condition.field !== "lead_status") return false;
+    const values =
+      condition.operator === "equals"
+        ? [condition.value]
+        : condition.operator === "in" && Array.isArray(condition.value)
+        ? condition.value
+        : [];
+    return values.some((value) => typeof value === "string" && value.trim().toLowerCase() === "closed");
+  });
+}
+
 function LeadsPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -135,6 +149,10 @@ function LeadsPageInner() {
         onLeadUpdated={(updated) => {
           setLeads((prev) => prev.map((lead) => (lead.id === updated.id ? updated : lead)));
           showToast("Lead status updated successfully");
+          // A closed lead leaves the list unless the list is filtered on "Closed".
+          if (updated.lead_status?.trim().toLowerCase() === "closed" && !filtersSelectClosed(filters)) {
+            setRefreshKey((value) => value + 1);
+          }
         }}
       />
 
