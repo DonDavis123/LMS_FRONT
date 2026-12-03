@@ -9,7 +9,8 @@ import type { Lead } from "@/features/leads/types/lead.types";
 import type { FilterCondition } from "@/shared/components/FilterBar";
 import type { PaginationMeta } from "@/shared/types/pagination";
 import type { SortState } from "@/shared/types/sort";
-import { EMPTY_DATE_RANGE, withDateRange, type DateRange } from "@/shared/utils/dateRangeFilter";
+import { withDateRange } from "@/shared/utils/dateRangeFilter";
+import { usePersistedListFilters } from "@/features/savedFilters/hooks/usePersistedListFilters";
 
 const DEFAULT_PAGE_SIZE = 20;
 const EMPTY_PAGINATION: PaginationMeta = {
@@ -37,11 +38,9 @@ function LeadsPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [leads, setLeads] = useState<Lead[]>([]);
-  const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState<FilterCondition[]>([]);
+  // Search, filters and date range are remembered per user until cleared.
+  const { search, filters, dateRange, setSearch, setFilters, setDateRange } = usePersistedListFilters("leads");
   const [sort, setSort] = useState<SortState | null>(null);
-  // Off by default: the list shows every record until a date or quick range is chosen.
-  const [dateRange, setDateRange] = useState<DateRange>(EMPTY_DATE_RANGE);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [pagination, setPagination] = useState<PaginationMeta>(EMPTY_PAGINATION);
@@ -54,7 +53,7 @@ function LeadsPageInner() {
   const handleSearchChange = useCallback((next: string) => {
     setSearch(next);
     setPage(1);
-  }, []);
+  }, [setSearch]);
 
   useEffect(() => {
     let cancelled = false;

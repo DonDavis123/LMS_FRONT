@@ -6,7 +6,7 @@ import TaskForm from "@/features/tasks/components/TaskForm";
 import Modal from "@/shared/components/Modal";
 import { TaskService } from "@/features/tasks/services/TaskService";
 import type { CreateTaskPayload, Task } from "@/features/tasks/types/task.types";
-import type { FilterCondition } from "@/shared/components/FilterBar";
+import { usePersistedListFilters } from "@/features/savedFilters/hooks/usePersistedListFilters";
 import type { PaginationMeta } from "@/shared/types/pagination";
 import type { SortState } from "@/shared/types/sort";
 
@@ -22,7 +22,7 @@ const EMPTY_PAGINATION: PaginationMeta = {
 
 export default function TasksPage() {
   const [tasks, setTasks] = useState<Task[]>([]);
-  const [filters, setFilters] = useState<FilterCondition[]>([]);
+  const { filters, setFilters } = usePersistedListFilters("tasks");
   const [sort, setSort] = useState<SortState | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);

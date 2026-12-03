@@ -4,7 +4,8 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LayoutGrid, List } from "lucide-react";
 import Modal from "@/shared/components/Modal";
-import type { FilterCondition } from "@/shared/components/FilterBar";
+import { usePersistedListFilters } from "@/features/savedFilters/hooks/usePersistedListFilters";
+import { usePersistedState } from "@/features/savedFilters/hooks/usePersistedState";
 import type { PaginationMeta } from "@/shared/types/pagination";
 import type { SortState } from "@/shared/types/sort";
 import { extractApiError } from "@/shared/utils/apiError";
@@ -38,6 +39,21 @@ const VIEW_OPTIONS: { value: DealsView; label: string; icon: typeof List }[] = [
   { value: "list", label: "List", icon: List },
 ];
 
+/** Only well-formed saved board filters are applied. */
+function restoreBoardFilters(saved: unknown): BoardFilterState | null {
+  if (!saved || typeof saved !== "object") return null;
+  const data = saved as Record<string, unknown>;
+  const text = (value: unknown) => (typeof value === "string" ? value : "");
+  const closedWindow = data.closedWindow === "90" || data.closedWindow === "all" ? data.closedWindow : "30";
+  return {
+    search: text(data.search).slice(0, 100),
+    owner: text(data.owner),
+    closeFrom: text(data.closeFrom),
+    closeTo: text(data.closeTo),
+    closedWindow,
+  };
+}
+
 function browserTimeZone(): string | undefined {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
@@ -58,11 +74,15 @@ function DealsPageInner() {
   const [refreshKey, setRefreshKey] = useState(0);
 
   // Board filters
-  const [boardFilters, setBoardFilters] = useState<BoardFilterState>(DEFAULT_BOARD_FILTERS);
+  const [boardFilters, setBoardFilters] = usePersistedState<BoardFilterState>(
+    "deals_board",
+    DEFAULT_BOARD_FILTERS,
+    restoreBoardFilters,
+  );
 
   // List state (same shape as the tasks page)
   const [deals, setDeals] = useState<Deal[]>([]);
-  const [filters, setFilters] = useState<FilterCondition[]>([]);
+  const { filters, setFilters } = usePersistedListFilters("deals");
   const [sort, setSort] = useState<SortState | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);

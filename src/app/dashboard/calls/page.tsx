@@ -12,6 +12,7 @@ import type { Call, CallRecordRow, CreateCallPayload, UpdateCallPayload } from "
 import type { PendingRecording } from "@/features/calls/types/callRecording.types";
 import { callLoggedMessage } from "@/features/calls/utils/callFormat";
 import type { FilterCondition } from "@/shared/components/FilterBar";
+import { usePersistedListFilters } from "@/features/savedFilters/hooks/usePersistedListFilters";
 import type { PaginationMeta } from "@/shared/types/pagination";
 import type { SortState } from "@/shared/types/sort";
 
@@ -41,8 +42,7 @@ export default function CallsPage() {
   const [pagination, setPagination] = useState<PaginationMeta>(EMPTY_PAGINATION);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
-  const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState<FilterCondition[]>([]);
+  const { search, filters, setSearch, setFilters } = usePersistedListFilters("calls");
   const [sort, setSort] = useState<SortState | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -89,7 +89,7 @@ export default function CallsPage() {
   const handleSearchChange = useCallback((next: string) => {
     setSearch(next);
     setPage(1);
-  }, []);
+  }, [setSearch]);
 
   useEffect(() => {
     if (!CALLS_ENABLED) {

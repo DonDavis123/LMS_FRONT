@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import Sidebar from "@/features/dashboard/components/Sidebar";
 import DashboardHeader from "@/features/dashboard/components/DashboardHeader";
 import { authService } from "@/features/auth/services/authService";
+import { SavedFilterService } from "@/features/savedFilters/services/SavedFilterService";
 import { isPlatformAdmin, type AuthUser } from "@/features/auth/types/auth.types";
 import LoadingScreen from "@/shared/components/LoadingScreen";
 import MobileBottomNav from "@/features/dashboard/components/MobileBottomNav";
@@ -25,7 +26,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   useEffect(() => {
     let cancelled = false;
-    authService.restoreSession().then((restoredUser) => {
+    authService.restoreSession().then(async (restoredUser) => {
       if (cancelled) return;
       if (!restoredUser) {
         router.replace("/login");
@@ -36,6 +37,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         router.replace("/platform");
         return;
       }
+      // Read the user's saved list filters once, before any list screen mounts,
+      // so each screen opens already filtered (never rejects, short timeout).
+      await SavedFilterService.load();
+      if (cancelled) return;
       setUser(restoredUser);
       setIsSidebarCollapsed(window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1");
     });
@@ -72,6 +77,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   async function handleLogout() {
     await authService.logout();
+    SavedFilterService.reset();
     router.replace("/login");
   }
 

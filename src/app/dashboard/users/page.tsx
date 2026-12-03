@@ -8,7 +8,7 @@ import UserList from "@/features/users/components/UserList";
 import { userService } from "@/features/users/services/userService";
 import type { ManagedUser, ManagedUserDetail } from "@/features/users/types/user.types";
 import { useRequireSuperAdmin } from "@/features/auth/hooks/useRequireSuperAdmin";
-import type { FilterCondition } from "@/shared/components/FilterBar";
+import { usePersistedListFilters } from "@/features/savedFilters/hooks/usePersistedListFilters";
 import type { PaginationMeta } from "@/shared/types/pagination";
 import type { SortState } from "@/shared/types/sort";
 import { extractApiError } from "@/shared/utils/apiError";
@@ -26,8 +26,7 @@ function UsersPageInner() {
   const searchParams = useSearchParams();
   const { user: currentUser, isAllowed } = useRequireSuperAdmin();
   const [users, setUsers] = useState<ManagedUser[]>([]);
-  const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState<FilterCondition[]>([]);
+  const { search, filters, setSearch, setFilters } = usePersistedListFilters("users");
   const [sort, setSort] = useState<SortState | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
@@ -82,7 +81,7 @@ function UsersPageInner() {
   const handleSearchChange = useCallback((next: string) => {
     setSearch(next);
     setPage(1);
-  }, []);
+  }, [setSearch]);
 
   function handleCreated(created: ManagedUserDetail) {
     setIsCreateOpen(false);
