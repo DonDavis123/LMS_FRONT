@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CALLS_ENABLED } from "@/features/calls/config";
 import CallList from "@/features/calls/components/CallList";
+import PlannedCalls from "@/features/calls/components/PlannedCalls";
 import CallForm from "@/features/calls/components/CallForm";
 import Modal from "@/shared/components/Modal";
 import { CallService } from "@/features/calls/services/CallService";
@@ -17,6 +18,14 @@ import type { SortState } from "@/shared/types/sort";
 type ModalState = { mode: "create" } | { mode: "edit"; call: Call } | null;
 
 const DEFAULT_PAGE_SIZE = 10;
+
+// The table below "Planned Calls" lists calls that are already done: planned
+// calls have their own section, so they are left out here.
+const DONE_CALLS_FILTER: FilterCondition = {
+  field: "status",
+  operator: "in",
+  value: ["Completed", "Missed"],
+};
 
 const EMPTY_PAGINATION: PaginationMeta = {
   page: 1,
@@ -39,6 +48,8 @@ export default function CallsPage() {
   const [error, setError] = useState<string | null>(null);
   const [modalState, setModalState] = useState<ModalState>(null);
   const [toast, setToast] = useState<string | null>(null);
+  // Bumped whenever a call changes so the Planned Calls section reloads too.
+  const [plannedRefreshKey, setPlannedRefreshKey] = useState(0);
   // Typing, filtering and sorting can fire requests faster than the server
   // answers; only the newest request may update the table.
   const latestRequest = useRef(0);
@@ -50,7 +61,7 @@ export default function CallsPage() {
       setError(null);
 
       try {
-        const response = await CallService.getCallRecordsPage(requestedPage, pageSize, sort, filters, search);
+        const response = await CallService.getCallRecordsPage(requestedPage, pageSize, sort, [...filters, DONE_CALLS_FILTER], search);
         if (requestId !== latestRequest.current) return;
 
         // A record deleted from the last page (or a narrower search) can leave
@@ -99,6 +110,7 @@ export default function CallsPage() {
     setToast(callLoggedMessage(recordingError));
     setModalState(null);
     setPage(1);
+    setPlannedRefreshKey((value) => value + 1);
     await load(1);
   }
 
@@ -106,6 +118,7 @@ export default function CallsPage() {
     await CallService.updateCall(call.id, payload);
     setToast("Call updated successfully");
     setModalState(null);
+    setPlannedRefreshKey((value) => value + 1);
     await load(page);
   }
 
@@ -113,6 +126,13 @@ export default function CallsPage() {
 
   return (
     <>
+      <PlannedCalls
+        refreshKey={plannedRefreshKey}
+        onEditClick={(call) => setModalState({ mode: "edit", call })}
+        onOpenClick={(call) => router.push(`/dashboard/calls/${call.id}`)}
+        onDeleted={() => void load(page)}
+      />
+
       <CallList
         rows={rows}
         pagination={pagination}

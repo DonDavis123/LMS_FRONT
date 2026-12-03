@@ -1,0 +1,194 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import RecordActionsMenu from "@/shared/components/RecordActionsMenu";
+import ServerPagination from "@/shared/components/ServerPagination";
+import type { PaginationMeta } from "@/shared/types/pagination";
+import type { Call } from "@/features/calls/types/call.types";
+import { CallService } from "@/features/calls/services/CallService";
+import CallOutcomeBadge from "@/features/calls/components/CallOutcomeBadge";
+import CallDirectionIcon from "@/features/calls/components/CallDirectionIcon";
+import { formatCallDateTime, recordLabel } from "@/features/calls/utils/callFormat";
+import { confirmDelete } from "@/shared/utils/confirmDelete";
+import { openRowOnClick, openRowOnKey, rowFocusClass } from "@/shared/utils/rowOpen";
+import { notifyError } from "@/shared/utils/notify";
+
+const DEFAULT_PAGE_SIZE = 5;
+
+const EMPTY_PAGINATION: PaginationMeta = {
+  page: 1,
+  page_size: DEFAULT_PAGE_SIZE,
+  total: 0,
+  total_pages: 0,
+};
+
+interface PlannedCallsProps {
+  /** Change this value to reload the section (after a call is logged / edited). */
+  refreshKey: number;
+  onEditClick: (call: Call) => void;
+  onOpenClick: (call: Call) => void;
+  /** Called after a planned call is deleted so the page can reload its other table. */
+  onDeleted?: () => void;
+}
+
+/**
+ * Calls that are scheduled but not made yet, the soonest first. Shown above the
+ * table of calls that already happened.
+ */
+export default function PlannedCalls({ refreshKey, onEditClick, onOpenClick, onDeleted }: PlannedCallsProps) {
+  const [calls, setCalls] = useState<Call[]>([]);
+  const [pagination, setPagination] = useState<PaginationMeta>(EMPTY_PAGINATION);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const latestRequest = useRef(0);
+
+  const load = useCallback(async () => {
+    const requestId = ++latestRequest.current;
+    setIsLoading(true);
+    setError(null);
+    try {
+      const response = await CallService.getCallsPage(
+        page,
+        pageSize,
+        { field: "call_start_time", direction: "asc" },
+        [{ field: "status", operator: "equals", value: "Planned" }],
+      );
+      if (requestId !== latestRequest.current) return;
+      if (response.pagination.total_pages > 0 && page > response.pagination.total_pages) {
+        setPage(response.pagination.total_pages);
+        return;
+      }
+      setCalls(response.results);
+      setPagination(response.pagination);
+    } catch {
+      if (requestId !== latestRequest.current) return;
+      setCalls([]);
+      setError("Couldn't load planned calls.");
+    } finally {
+      if (requestId === latestRequest.current) setIsLoading(false);
+    }
+  }, [page, pageSize]);
+
+  useEffect(() => {
+    void load();
+  }, [load, refreshKey]);
+
+  async function handleDelete(call: Call) {
+    const name = call.lead_name || call.contact_name || "this record";
+    if (!(await confirmDelete(`Delete the planned call with ${name}? This can't be undone.`))) return;
+    setDeletingId(call.id);
+    try {
+      await CallService.deleteCall(call.id);
+      await load();
+      onDeleted?.();
+    } catch {
+      notifyError("Couldn't delete this call. Try again.");
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
+  return (
+    <section className="lp-card mb-3 shrink-0 overflow-hidden" aria-label="Planned calls">
+      <div className="flex items-center justify-between gap-3 border-b border-line bg-surface px-3 py-2.5 sm:px-4">
+        <div className="min-w-0">
+          <h2 className="font-serif text-lg leading-tight text-fg">Planned Calls</h2>
+          <p className="text-xs text-ink-soft">
+            {pagination.total} upcoming {pagination.total === 1 ? "call" : "calls"}, soonest first
+          </p>
+        </div>
+      </div>
+
+      {error && <p className="border-b border-line bg-danger-soft px-4 py-3 text-sm text-danger">{error}</p>}
+
+      {isLoading && calls.length === 0 ? (
+        <div className="space-y-3 p-4">
+          {Array.from({ length: 2 }).map((_, i) => (
+            <div key={i} className="h-10 animate-shimmer rounded-md" />
+          ))}
+        </div>
+      ) : calls.length === 0 ? (
+        <p className="px-4 py-6 text-center text-sm text-ink-soft">No planned calls. Use “Log a Call” to schedule one.</p>
+      ) : (
+        <>
+          <div className="max-h-[38vh] overflow-auto">
+            <table className="w-full min-w-[900px] border-separate border-spacing-0 text-left text-sm">
+              <thead>
+                <tr className="border-b border-line text-xs font-semibold uppercase tracking-wide text-ink-soft">
+                  <th className="w-10 px-4 py-3" aria-label="Actions" />
+                  <th className="px-4 py-3">Related To</th>
+                  <th className="px-4 py-3">Planned For</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Owner</th>
+                  <th className="px-4 py-3">Notes</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {calls.map((call) => {
+                  const isLead = Boolean(call.lead_id);
+                  const name = call.lead_name || call.contact_name || "Unknown";
+                  return (
+                    <tr
+                      key={call.id}
+                      onClick={(event) => openRowOnClick(event, () => onOpenClick(call))}
+                      tabIndex={0}
+                      onKeyDown={(event) => openRowOnKey(event, () => onOpenClick(call))}
+                      className={`group cursor-pointer ${rowFocusClass} hover:bg-paper hover:shadow-[inset_2px_0_0_var(--color-amber)]`}
+                    >
+                      <td className="px-4 py-3">
+                        <RecordActionsMenu
+                          onEdit={() => onEditClick(call)}
+                          onDelete={() => handleDelete(call)}
+                          recordId={call.id}
+                          disabled={deletingId === call.id}
+                        />
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          <CallDirectionIcon callType={call.call_type} className="h-8 w-8" size={15} />
+                          <div className="min-w-0">
+                            <span className="block max-w-[220px] truncate font-medium text-slate">{name}</span>
+                            <p className="truncate text-xs text-ink-soft">
+                              {recordLabel(isLead ? "LEAD" : "CONTACT")}
+                              {call.account_name ? ` · ${call.account_name}` : ""}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-fg">{formatCallDateTime(call.call_start_time)}</td>
+                      <td className="px-4 py-3">
+                        <CallOutcomeBadge outcome={call.outcome} status={call.status} />
+                        <p className="mt-1 text-xs text-ink-soft">{call.call_type}</p>
+                      </td>
+                      <td className="px-4 py-3 text-ink-soft">{call.owner_name ?? "Unassigned"}</td>
+                      <td className="max-w-[240px] px-4 py-3 text-ink-soft">
+                        <span className="block truncate" title={call.description ?? undefined}>
+                          {call.description || "—"}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <ServerPagination
+            pagination={pagination}
+            pageSize={pageSize}
+            onPageChange={(next) => {
+              if (next >= 1 && next <= Math.max(1, pagination.total_pages)) setPage(next);
+            }}
+            onPageSizeChange={(next) => {
+              setPageSize(next);
+              setPage(1);
+            }}
+          />
+        </>
+      )}
+    </section>
+  );
+}
