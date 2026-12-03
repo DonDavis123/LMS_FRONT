@@ -48,7 +48,7 @@ function backLabel(returnTo: string | null | undefined): string {
 
 export default function CallDetail({ call, onCallChange, returnTo = null, onNotice }: CallDetailProps) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<DetailTab>("overview");
+  const [activeTab, setActiveTab] = useState<DetailTab>("history");
   const [menu, setMenu] = useState(false);
   const [editing, setEditing] = useState(false);
   // Bumped when a recording is added / deleted so the History tab reloads.
@@ -189,9 +189,9 @@ export default function CallDetail({ call, onCallChange, returnTo = null, onNoti
 
         <Tabs
           tabs={[
+            { value: "history", label: "History" },
             { value: "overview", label: "Overview" },
             { value: "recordings", label: "Recordings" },
-            { value: "history", label: "History" },
           ]}
           active={activeTab}
           onChange={setActiveTab}
