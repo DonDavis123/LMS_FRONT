@@ -25,6 +25,7 @@ export function withReturnTo(href: string, returnTo: string | null | undefined):
 /** "← Back to X" text for a returnTo target; `fallback` is used when there is none. */
 export function backLabelFor(returnTo: string | null | undefined, fallback: string): string {
   if (!returnTo) return fallback;
+  if (returnTo.startsWith("/dashboard/whatsapp")) return "← Back to WhatsApp";
   if (returnTo.startsWith("/dashboard/calendar")) return "← Back to Calendar";
   if (returnTo.startsWith("/dashboard/leads/")) return "← Back to Lead";
   if (returnTo.startsWith("/dashboard/contacts/")) return "← Back to Contact";

@@ -23,6 +23,7 @@ import type {
   InboxState,
   MatchedRecord,
 } from "@/features/whatsapp/types/whatsapp.types";
+import { withReturnTo } from "@/shared/utils/returnTo";
 import { formatIst } from "@/features/whatsapp/utils/formatIst";
 import { notifyWhatsAppChanged, onWhatsAppNewLeads } from "@/features/whatsapp/hooks/useWhatsAppStatus";
 import { useInboxSelection } from "@/features/whatsapp/hooks/useInboxSelection";
@@ -31,6 +32,8 @@ import BulkActionModal from "@/features/whatsapp/components/BulkActionModal";
 import ApproveChatModal from "@/features/whatsapp/components/ApproveChatModal";
 import MergeChatModal from "@/features/whatsapp/components/MergeChatModal";
 import RejectChatModal, { REJECT_REASON_LABEL } from "@/features/whatsapp/components/RejectChatModal";
+
+const WHATSAPP_RETURN_PATH = "/dashboard/whatsapp";
 
 const MATCHED_RECORD_ROUTE: Record<MatchedRecord["type"], string> = {
   lead: "leads",
@@ -579,7 +582,10 @@ function InboxTableRow({
           {row.possible_duplicate && (
             row.matched_record && row.matched_record.name != null ? (
               <Link
-                href={`/dashboard/${MATCHED_RECORD_ROUTE[row.matched_record.type]}/${row.matched_record.id}`}
+                href={withReturnTo(
+                  `/dashboard/${MATCHED_RECORD_ROUTE[row.matched_record.type]}/${row.matched_record.id}`,
+                  WHATSAPP_RETURN_PATH,
+                )}
                 title={`Open matching ${row.matched_record.type}: ${row.matched_record.name || "(No name)"}`}
                 className="rounded-full bg-amber/20 px-2.5 py-1 text-xs font-medium text-amber-dark hover:bg-amber/30 hover:underline"
               >

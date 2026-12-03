@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { backLabelFor, getSafeReturnTo } from "@/shared/utils/returnTo";
 import { ChevronDown, MoreVertical } from "lucide-react";
 import { LeadService } from "@/features/leads/services/LeadService";
 import LeadStatusPipeline from "@/features/leads/components/LeadStatusPipeline";
@@ -34,6 +35,8 @@ type DetailTab = "overview" | "calls" | "timeline";
 export default function LeadDetail({ lead, onLeadChange }: LeadDetailProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  // Set when opened from another page (e.g. the WhatsApp "Possible duplicate" link).
+  const returnTo = getSafeReturnTo(searchParams.get("returnTo"));
   // "View Lead History" links from converted contacts/accounts open ?tab=timeline;
   // a call's "Back to Lead" link opens ?tab=calls.
   const requestedTab = searchParams.get("tab");
@@ -99,8 +102,8 @@ async function handleStatusClick(status: LeadStatus) {
 
   return (
     <div className="lp-detail mx-auto max-w-5xl">
-      <Link href="/dashboard/leads" className="text-sm text-slate hover:text-fg">
-        ← Back to Leads
+      <Link href={returnTo ?? "/dashboard/leads"} className="text-sm text-slate hover:text-fg">
+        {backLabelFor(returnTo, "← Back to Leads")}
       </Link>
 
       <div className="lp-detail-head mt-3 flex items-center justify-between">

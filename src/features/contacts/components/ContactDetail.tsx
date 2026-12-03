@@ -67,7 +67,7 @@ export default function ContactDetail({ contact, onContactChange }: ContactDetai
 
   return (
     <div className="lp-detail mx-auto max-w-5xl">
-      <Link href={returnTo ?? "/dashboard/contacts"} className="text-sm text-slate hover:text-fg">{returnTo ? "← Back to Lead Conversion" : "← Back to Contacts"}</Link>
+      <Link href={returnTo ?? "/dashboard/contacts"} className="text-sm text-slate hover:text-fg">{returnTo?.startsWith("/dashboard/whatsapp") ? "← Back to WhatsApp" : returnTo ? "← Back to Lead Conversion" : "← Back to Contacts"}</Link>
 
       <div className="lp-detail-head mt-3 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
