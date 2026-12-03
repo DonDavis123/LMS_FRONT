@@ -32,6 +32,12 @@ import ApproveChatModal from "@/features/whatsapp/components/ApproveChatModal";
 import MergeChatModal from "@/features/whatsapp/components/MergeChatModal";
 import RejectChatModal, { REJECT_REASON_LABEL } from "@/features/whatsapp/components/RejectChatModal";
 
+const MATCHED_RECORD_ROUTE: Record<MatchedRecord["type"], string> = {
+  lead: "leads",
+  contact: "contacts",
+  account: "accounts",
+};
+
 const DEFAULT_PAGE_SIZE = 20;
 const EMPTY_PAGINATION: PaginationMeta = { page: 1, page_size: DEFAULT_PAGE_SIZE, total: 0, total_pages: 0 };
 const EMPTY_COUNTS: InboxCounts = { pending: 0, approved: 0, rejected: 0, merged: 0, client: 0 };
@@ -571,12 +577,22 @@ function InboxTableRow({
       <td className="px-4 py-3">
         <div className="flex flex-wrap items-center gap-1.5">
           {row.possible_duplicate && (
-            <span
-              title={row.matched_record ? `Matches ${row.matched_record.name}` : undefined}
-              className="rounded-full bg-amber/20 px-2.5 py-1 text-xs font-medium text-amber-dark"
-            >
-              Possible duplicate
-            </span>
+            row.matched_record && row.matched_record.name != null ? (
+              <Link
+                href={`/dashboard/${MATCHED_RECORD_ROUTE[row.matched_record.type]}/${row.matched_record.id}`}
+                title={`Open matching ${row.matched_record.type}: ${row.matched_record.name || "(No name)"}`}
+                className="rounded-full bg-amber/20 px-2.5 py-1 text-xs font-medium text-amber-dark hover:bg-amber/30 hover:underline"
+              >
+                Possible duplicate
+              </Link>
+            ) : (
+              <span
+                title={row.matched_record ? "The matching record no longer exists" : undefined}
+                className="rounded-full bg-amber/20 px-2.5 py-1 text-xs font-medium text-amber-dark"
+              >
+                Possible duplicate
+              </span>
+            )
           )}
           {state === "client" && (
             <span className="text-sm text-fg">{row.matched_record?.name || "Existing client"}</span>
