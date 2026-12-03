@@ -126,6 +126,18 @@ export default function CallsPage() {
 
   return (
     <>
+      {/* One "Log a Call" button for both tables below. */}
+      <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
+        <p className="text-sm text-ink-soft">Upcoming and completed calls</p>
+        <button
+          type="button"
+          onClick={() => setModalState({ mode: "create" })}
+          className="whitespace-nowrap rounded-md bg-amber px-3 py-1.5 text-sm font-semibold text-fg transition hover:bg-amber-dark active:scale-[0.98]"
+        >
+          + Log a Call
+        </button>
+      </div>
+
       <PlannedCalls
         refreshKey={plannedRefreshKey}
         onEditClick={(call) => setModalState({ mode: "edit", call })}
@@ -138,7 +150,6 @@ export default function CallsPage() {
         pagination={pagination}
         isLoading={isLoading}
         error={error}
-        onCreateClick={() => setModalState({ mode: "create" })}
         onEditClick={(call) => setModalState({ mode: "edit", call })}
         onOpenClick={(call) => router.push(`/dashboard/calls/${call.id}`)}
         onPageChange={(nextPage) => {

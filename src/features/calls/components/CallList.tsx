@@ -27,7 +27,8 @@ interface CallListProps {
   pagination: PaginationMeta;
   isLoading: boolean;
   error: string | null;
-  onCreateClick: () => void;
+  /** Optional: "Log a Call" lives in the page-level bar above both call tables. */
+  onCreateClick?: () => void;
   /** Edits the record's latest call. */
   onEditClick: (call: Call) => void;
   onOpenClick?: (call: Call) => void;
@@ -53,7 +54,6 @@ export default function CallList({
   pagination,
   isLoading,
   error,
-  onCreateClick,
   onEditClick,
   onOpenClick,
   onPageChange,
@@ -146,15 +146,6 @@ export default function CallList({
           />
           <FilterBar fields={fields} filters={filters} onChange={onFiltersChange} />
         </div>
-        <div className="lp-head-actions order-2 ml-auto flex gap-2 sm:order-3">
-          <button
-            type="button"
-            onClick={onCreateClick}
-            className="whitespace-nowrap rounded-md bg-amber px-3 py-1.5 text-sm font-semibold text-fg transition hover:bg-amber-dark active:scale-[0.98]"
-          >
-            + Log a Call
-          </button>
-        </div>
       </div>
 
       {error && <p className="border-b border-line bg-danger-soft px-4 py-3 text-sm text-danger">{error}</p>}
@@ -173,17 +164,8 @@ export default function CallList({
           <p className="max-w-sm text-sm text-ink-soft">
             {hasQuery
               ? "Try a different search term, or remove a filter."
-              : "Log a call with a lead or contact to keep a record of every conversation."}
+              : "Use the Log a Call button above to keep a record of every conversation."}
           </p>
-          {!hasQuery && (
-            <button
-              type="button"
-              onClick={onCreateClick}
-              className="mt-1 rounded-md bg-ink px-4 py-2 text-sm font-semibold text-white transition hover:bg-ink-2 active:scale-[0.98]"
-            >
-              + Log a Call
-            </button>
-          )}
         </div>
       ) : (
         <>

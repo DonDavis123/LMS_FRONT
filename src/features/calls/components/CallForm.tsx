@@ -36,6 +36,9 @@ import {
 } from "@/features/calls/types/call.types";
 import { callRecord, formatClock, formatDuration, recordLabel, toLocalInputValue } from "@/features/calls/utils/callFormat";
 
+/** The stopwatch (Start timer) next to the owner field is hidden; durations are typed in. */
+const SHOW_CALL_TIMER = false;
+
 type CallFormProps =
   | {
       mode: "create";
@@ -319,6 +322,19 @@ export default function CallForm(props: CallFormProps) {
         )}
 
         <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+          <Field label="Call Notes" fullWidth>
+            <textarea
+              value={form.description}
+              onChange={(e) => update("description", e.target.value)}
+              maxLength={MAX_CALL_NOTES_LENGTH + 200}
+              className={`${inputClass} min-h-[96px] resize-y`}
+              placeholder="What was discussed? Agreed next steps, objections, follow-ups…"
+            />
+            <span className={`mt-1 block text-right text-xs ${notesLength > MAX_CALL_NOTES_LENGTH ? "text-danger" : "text-ink-soft"}`}>
+              {notesLength}/{MAX_CALL_NOTES_LENGTH}
+            </span>
+          </Field>
+
           {mode === "create" ? (
             <>
               <Field label="Related To" required fullWidth>
@@ -341,8 +357,8 @@ export default function CallForm(props: CallFormProps) {
                 />
               </Field>
 
-              {/* Optional live timer (completed calls only) */}
-              {isCompleted && <div className="sm:self-end">
+              {/* Optional live timer (completed calls only). Hidden for now: set SHOW_CALL_TIMER to true to bring it back. */}
+              {SHOW_CALL_TIMER && isCompleted && <div className="sm:self-end">
                 <div className="flex items-center justify-between gap-3 rounded-md border border-line bg-paper/40 px-3 py-2">
                   <div className="flex items-center gap-2 text-sm text-fg">
                     <Timer size={16} className={timerRunning ? "text-success" : "text-ink-soft"} />
@@ -464,19 +480,6 @@ export default function CallForm(props: CallFormProps) {
               </div>
             </div>
           </div>}
-
-          <Field label="Call Notes" fullWidth>
-            <textarea
-              value={form.description}
-              onChange={(e) => update("description", e.target.value)}
-              maxLength={MAX_CALL_NOTES_LENGTH + 200}
-              className={`${inputClass} min-h-[96px] resize-y`}
-              placeholder="What was discussed? Agreed next steps, objections, follow-ups…"
-            />
-            <span className={`mt-1 block text-right text-xs ${notesLength > MAX_CALL_NOTES_LENGTH ? "text-danger" : "text-ink-soft"}`}>
-              {notesLength}/{MAX_CALL_NOTES_LENGTH}
-            </span>
-          </Field>
 
           {mode === "create" && isCompleted && (
             <Field label="Call Recording (optional)" fullWidth>
