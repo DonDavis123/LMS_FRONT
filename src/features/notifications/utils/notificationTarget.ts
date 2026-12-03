@@ -12,9 +12,14 @@ export type NotificationTarget =
   | { kind: "task"; href: string }
   | { kind: "meeting"; href: string }
   | { kind: "lead_import"; href: string }
+  | { kind: "whatsapp_inbox"; href: string }
   | { kind: "custom" };
 
 export function getNotificationTarget(notification: Notification): NotificationTarget {
+  // A WhatsApp sync found new leads: they wait in the WhatsApp inbox.
+  if (notification.notification_type === "WHATSAPP_NEW_LEADS") {
+    return { kind: "whatsapp_inbox", href: "/dashboard/whatsapp" };
+  }
   if (notification.task_id) {
     return { kind: "task", href: `/dashboard/tasks/${encodeURIComponent(notification.task_id)}` };
   }

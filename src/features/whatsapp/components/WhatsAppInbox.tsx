@@ -24,7 +24,7 @@ import type {
   MatchedRecord,
 } from "@/features/whatsapp/types/whatsapp.types";
 import { formatIst } from "@/features/whatsapp/utils/formatIst";
-import { notifyWhatsAppChanged } from "@/features/whatsapp/hooks/useWhatsAppStatus";
+import { notifyWhatsAppChanged, onWhatsAppNewLeads } from "@/features/whatsapp/hooks/useWhatsAppStatus";
 import { useInboxSelection } from "@/features/whatsapp/hooks/useInboxSelection";
 import WhatsAppBulkBar from "@/features/whatsapp/components/WhatsAppBulkBar";
 import BulkActionModal from "@/features/whatsapp/components/BulkActionModal";
@@ -165,6 +165,11 @@ export default function WhatsAppInbox() {
       cancelled = true;
     };
   }, [isEnabled, state, search, dateRange, page, pageSize, refreshKey]);
+
+  // A sync just added chats (the notification bell heard about it): reload the
+  // list and counts. Only the list reloads here, because the bell has already
+  // refreshed the sidebar badge.
+  useEffect(() => onWhatsAppNewLeads(() => setRefreshKey((value) => value + 1)), []);
 
   const handleSearchChange = useCallback((next: string) => {
     setSearch(next);

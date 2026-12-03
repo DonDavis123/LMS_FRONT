@@ -9,6 +9,7 @@ import { getNotificationTarget } from "@/features/notifications/utils/notificati
 import NotificationDropdown from "@/features/notifications/components/NotificationDropdown";
 import NotificationDetailDialog from "@/features/notifications/components/NotificationDetailDialog";
 import { initNotificationSound, playNotificationSound } from "@/features/notifications/utils/notificationSound";
+import { notifyWhatsAppNewLeads } from "@/features/whatsapp/hooks/useWhatsAppStatus";
 
 const POLL_INTERVAL_MS = 10_000;
 
@@ -80,8 +81,16 @@ export default function NotificationBell() {
       // Ring only for an unread notification this tab has never seen before.
       // (Read/delete rollbacks and the first page load don't count.)
       const known = knownIdsRef.current;
-      if (known && data.some((n) => !n.is_read && !known.has(n.id) && !removedIdsRef.current.has(n.id))) {
+      const arrived = known
+        ? data.filter((n) => !n.is_read && !known.has(n.id) && !removedIdsRef.current.has(n.id))
+        : [];
+      if (arrived.length > 0) {
         playNotificationSound();
+        // A WhatsApp sync found new leads: recount the sidebar badge and
+        // reload the inbox if it is open.
+        if (arrived.some((n) => n.notification_type === "WHATSAPP_NEW_LEADS")) {
+          notifyWhatsAppNewLeads();
+        }
       }
       knownIdsRef.current = new Set([...(known ?? []), ...data.map((n) => n.id)]);
 

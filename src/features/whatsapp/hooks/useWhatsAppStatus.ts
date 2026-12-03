@@ -11,6 +11,25 @@ export function notifyWhatsAppChanged(): void {
   if (typeof window !== "undefined") window.dispatchEvent(new Event(WHATSAPP_CHANGED_EVENT));
 }
 
+/** Fired when a sync has just put new chats in the inbox (from the notification bell). */
+const WHATSAPP_NEW_LEADS_EVENT = "whatsapp:new-leads";
+
+/**
+ * Tell the rest of the app that new WhatsApp leads arrived: the sidebar badge
+ * recounts at once and an open inbox reloads its list.
+ */
+export function notifyWhatsAppNewLeads(): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new Event(WHATSAPP_NEW_LEADS_EVENT));
+  notifyWhatsAppChanged();
+}
+
+/** Subscribe to {@link notifyWhatsAppNewLeads}. Returns the unsubscribe function. */
+export function onWhatsAppNewLeads(handler: () => void): () => void {
+  window.addEventListener(WHATSAPP_NEW_LEADS_EVENT, handler);
+  return () => window.removeEventListener(WHATSAPP_NEW_LEADS_EVENT, handler);
+}
+
 interface WhatsAppStatus {
   /** The feature is on for the company (the sidebar link is shown only then). */
   isEnabled: boolean;

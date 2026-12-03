@@ -9,6 +9,7 @@ export const NOTIFICATION_TYPES = [
   "MEETING_TODAY",
   "LEAD_IMPORT_FINISHED",
   "LEAD_IMPORT_UNDONE",
+  "WHATSAPP_NEW_LEADS",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
