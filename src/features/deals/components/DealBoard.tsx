@@ -20,6 +20,8 @@ interface DealBoardProps {
   /** Bumped by the page after a deal is created, edited or deleted. */
   refreshKey: number;
   hasActiveFilters: boolean;
+  /** Relationship Managers can view the board but not create or move deals. */
+  readOnly?: boolean;
   onMoved: () => void;
   onToast: (message: string, tone?: ToastTone) => void;
   onCreateClick: () => void;
@@ -59,6 +61,7 @@ export default function DealBoard({
   params,
   refreshKey,
   hasActiveFilters,
+  readOnly = false,
   onMoved,
   onToast,
   onCreateClick,
@@ -223,9 +226,11 @@ export default function DealBoard({
         <p className="max-w-sm text-sm text-ink-soft">
           {hasActiveFilters
             ? "Try a different search, owner or date range."
-            : "Create a deal to start tracking your pipeline from first quote to close."}
+            : readOnly
+              ? "Deals linked to your leads, contacts and accounts will appear here."
+              : "Create a deal to start tracking your pipeline from first quote to close."}
         </p>
-        {!hasActiveFilters && (
+        {!hasActiveFilters && !readOnly && (
           <button
             type="button"
             onClick={onCreateClick}
@@ -258,7 +263,7 @@ export default function DealBoard({
               key={column.stage}
               aria-label={`${meta.label}: ${column.count} ${column.count === 1 ? "deal" : "deals"}, ${formatCurrency(column.total_amount)}`}
               onDragOver={(event) => {
-                if (!dragging || dragging.from === column.stage) return;
+                if (readOnly || !dragging || dragging.from === column.stage) return;
                 event.preventDefault();
                 event.dataTransfer.dropEffect = "move";
                 if (overStage !== column.stage) setOverStage(column.stage);
@@ -269,6 +274,7 @@ export default function DealBoard({
               }}
               onDrop={(event) => {
                 event.preventDefault();
+                if (readOnly) return;
                 const id = dragging?.id ?? event.dataTransfer.getData("text/plain");
                 setDragging(null);
                 setOverStage(null);
@@ -317,6 +323,7 @@ export default function DealBoard({
                       stage={column.stage}
                       isDragging={dragging?.id === card.id}
                       isPending={pendingIds.has(card.id)}
+                      readOnly={readOnly}
                       onDragStart={(dragged) => setDragging({ id: dragged.id, from: column.stage })}
                       onDragEnd={() => {
                         setDragging(null);

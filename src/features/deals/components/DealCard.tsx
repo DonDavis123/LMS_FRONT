@@ -12,20 +12,21 @@ interface DealCardProps {
   stage: DealStage;
   isDragging: boolean;
   isPending: boolean;
+  readOnly?: boolean;
   onDragStart: (card: BoardCard) => void;
   onDragEnd: () => void;
   onMove: (card: BoardCard, stage: DealStage) => void;
 }
 
 /** One deal on the Kanban board. Draggable on desktop; "Move to…" everywhere else. */
-export default function DealCard({ card, stage, isDragging, isPending, onDragStart, onDragEnd, onMove }: DealCardProps) {
+export default function DealCard({ card, stage, isDragging, isPending, readOnly = false, onDragStart, onDragEnd, onMove }: DealCardProps) {
   const overdue = isOverdue(card.expected_close_date, stage);
   const primary = card.account_name ?? card.contact_name;
   const secondary = card.account_name && card.contact_name ? card.contact_name : null;
 
   return (
     <li
-      draggable={!isPending}
+      draggable={!isPending && !readOnly}
       onDragStart={(event) => {
         event.dataTransfer.setData("text/plain", card.id);
         event.dataTransfer.effectAllowed = "move";
@@ -34,7 +35,7 @@ export default function DealCard({ card, stage, isDragging, isPending, onDragSta
       onDragEnd={onDragEnd}
       aria-busy={isPending || undefined}
       className={`group animate-scale-in rounded-xl border border-line bg-surface p-3 shadow-sm transition-[opacity,box-shadow,border-color] hover:border-slate/50 hover:shadow-md ${
-        isPending ? "opacity-60" : "cursor-grab active:cursor-grabbing"
+        isPending ? "opacity-60" : readOnly ? "" : "cursor-grab active:cursor-grabbing"
       } ${isDragging ? "opacity-40" : ""}`}
     >
       <Link
@@ -83,12 +84,14 @@ export default function DealCard({ card, stage, isDragging, isPending, onDragSta
 
       <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-line pt-2">
         <span className="min-w-0 truncate text-[11px] text-ink-soft">{card.owner_name ?? "Unassigned"}</span>
-        <MoveToMenu
-          currentStage={stage}
-          dealName={card.name}
-          disabled={isPending}
-          onMove={(next) => onMove(card, next)}
-        />
+        {!readOnly && (
+          <MoveToMenu
+            currentStage={stage}
+            dealName={card.name}
+            disabled={isPending}
+            onMove={(next) => onMove(card, next)}
+          />
+        )}
       </div>
     </li>
   );

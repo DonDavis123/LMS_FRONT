@@ -29,6 +29,8 @@ interface DealListProps {
   deals: Deal[];
   isLoading: boolean;
   error: string | null;
+  /** Relationship Managers can view deals but not create, edit or delete them. */
+  readOnly?: boolean;
   onCreateClick: () => void;
   onEditClick: (deal: Deal) => void;
   onOpenClick: (deal: Deal) => void;
@@ -53,6 +55,7 @@ export default function DealList({
   deals,
   isLoading,
   error,
+  readOnly = false,
   onCreateClick,
   onEditClick,
   onOpenClick,
@@ -181,9 +184,11 @@ export default function DealList({
           <p className="max-w-sm text-sm text-ink-soft">
             {hasFilters
               ? "Try a different filter, or remove one."
-              : "Create a deal to start tracking your pipeline from first quote to close."}
+              : readOnly
+                ? "Deals linked to your leads, contacts and accounts will appear here."
+                : "Create a deal to start tracking your pipeline from first quote to close."}
           </p>
-          {!hasFilters && (
+          {!hasFilters && !readOnly && (
             <button
               type="button"
               onClick={onCreateClick}
@@ -240,13 +245,15 @@ export default function DealList({
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
                           {selectionMode && <SelectionIndicator selected={selectedIds.has(deal.id)} />}
-                          <RecordActionsMenu
-                            onEdit={() => onEditClick(deal)}
-                            onDelete={() => handleDelete(deal)}
-                            onSelect={() => setSelectionMode(true)}
-                            recordId={deal.id}
-                            disabled={deletingId === deal.id}
-                          />
+                          {!readOnly && (
+                            <RecordActionsMenu
+                              onEdit={() => onEditClick(deal)}
+                              onDelete={() => handleDelete(deal)}
+                              onSelect={() => setSelectionMode(true)}
+                              recordId={deal.id}
+                              disabled={deletingId === deal.id}
+                            />
+                          )}
                         </div>
                       </td>
                       <td className="px-4 py-3">

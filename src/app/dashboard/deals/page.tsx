@@ -10,7 +10,8 @@ import type { PaginationMeta } from "@/shared/types/pagination";
 import type { SortState } from "@/shared/types/sort";
 import { extractApiError } from "@/shared/utils/apiError";
 import { userService } from "@/features/users/services/userService";
-import type { LeadOwnerOption } from "@/features/auth/types/auth.types";
+import { isRelationshipManager, type LeadOwnerOption } from "@/features/auth/types/auth.types";
+import { authService } from "@/features/auth/services/authService";
 import { DealService } from "@/features/deals/services/DealService";
 import type { BoardParams, CreateDealPayload, Deal, DealStage, Forecast } from "@/features/deals/types/deal.types";
 import DealBoard, { type ToastTone } from "@/features/deals/components/DealBoard";
@@ -67,6 +68,8 @@ function DealsPageInner() {
   const searchParams = useSearchParams();
   const view: DealsView = searchParams.get("view") === "list" ? "list" : "board";
 
+  // A Relationship Manager sees the deals linked to their records but cannot change them.
+  const [readOnly] = useState(() => isRelationshipManager(authService.getSessionUser()));
   const [owners, setOwners] = useState<LeadOwnerOption[]>([]);
   const [modalState, setModalState] = useState<ModalState>(null);
   const [toast, setToast] = useState<{ message: string; tone: ToastTone } | null>(null);
@@ -228,13 +231,15 @@ function DealsPageInner() {
               );
             })}
           </div>
-          <button
-            type="button"
-            onClick={() => setModalState({ mode: "create" })}
-            className="whitespace-nowrap rounded-md bg-amber px-3 py-1.5 text-sm font-semibold text-fg transition hover:bg-amber-dark active:scale-[0.98]"
-          >
-            + New Deal
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={() => setModalState({ mode: "create" })}
+              className="whitespace-nowrap rounded-md bg-amber px-3 py-1.5 text-sm font-semibold text-fg transition hover:bg-amber-dark active:scale-[0.98]"
+            >
+              + New Deal
+            </button>
+          )}
         </div>
       </div>
 
@@ -252,6 +257,7 @@ function DealsPageInner() {
             params={boardParams}
             refreshKey={refreshKey}
             hasActiveFilters={hasActiveBoardFilters(boardFilters)}
+            readOnly={readOnly}
             onMoved={() => setForecastKey((value) => value + 1)}
             onToast={showToast}
             onCreateClick={() => setModalState({ mode: "create" })}
@@ -273,6 +279,7 @@ function DealsPageInner() {
             setSort(next);
             setPage(1);
           }}
+          readOnly={readOnly}
           pageSize={pageSize}
           pagination={pagination}
           onPageChange={setPage}

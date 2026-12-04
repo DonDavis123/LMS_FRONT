@@ -10,6 +10,8 @@ import { DealService } from "@/features/deals/services/DealService";
 import type { CreateDealPayload, Deal } from "@/features/deals/types/deal.types";
 import { formatCloseDate, isOverdue } from "@/features/deals/utils/dealDates";
 import { formatCurrency } from "@/features/deals/utils/formatCurrency";
+import { isRelationshipManager } from "@/features/auth/types/auth.types";
+import { authService } from "@/features/auth/services/authService";
 import DealForm, { DEAL_FORM_TITLE_ID, type PickedRecord } from "@/features/deals/components/DealForm";
 import DealStageBadge from "@/features/deals/components/DealStageBadge";
 
@@ -27,6 +29,8 @@ const PAGE_SIZE = 20;
 
 /** "Deals" section on the contact and account detail pages. */
 export default function RecordDeals({ kind, recordId, recordName, returnTo, account }: RecordDealsProps) {
+  // A Relationship Manager can see these deals but not create new ones.
+  const [readOnly] = useState(() => isRelationshipManager(authService.getSessionUser()));
   const [deals, setDeals] = useState<Deal[]>([]);
   const [total, setTotal] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -82,13 +86,15 @@ export default function RecordDeals({ kind, recordId, recordName, returnTo, acco
         <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
           Deals{!isLoading && !error ? ` (${total})` : ""}
         </h2>
-        <button
-          type="button"
-          onClick={() => setCreating(true)}
-          className="inline-flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-sm font-medium text-fg hover:bg-paper"
-        >
-          <Plus size={14} aria-hidden="true" /> New Deal
-        </button>
+        {!readOnly && (
+          <button
+            type="button"
+            onClick={() => setCreating(true)}
+            className="inline-flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-sm font-medium text-fg hover:bg-paper"
+          >
+            <Plus size={14} aria-hidden="true" /> New Deal
+          </button>
+        )}
       </div>
 
       {isLoading ? (

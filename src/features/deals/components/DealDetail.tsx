@@ -20,6 +20,8 @@ import type { CreateDealPayload, Deal, DealStage, UpdateDealPayload } from "@/fe
 import { formatCloseDate, isOverdue } from "@/features/deals/utils/dealDates";
 import { PROGRESS_STAGES, STAGE_META, isClosedStage } from "@/features/deals/utils/dealStages";
 import { formatCurrency, normalizeAmountInput } from "@/features/deals/utils/formatCurrency";
+import { isRelationshipManager } from "@/features/auth/types/auth.types";
+import { authService } from "@/features/auth/services/authService";
 import DealForm, { DEAL_FORM_TITLE_ID } from "@/features/deals/components/DealForm";
 import DealStageBadge from "@/features/deals/components/DealStageBadge";
 import LostReasonModal from "@/features/deals/components/LostReasonModal";
@@ -41,6 +43,8 @@ export default function DealDetail({ deal, onDealChange, returnTo = null, initia
   const countedAmount = useCountUp(amountIsNumber ? amountNumber : 0, 900);
 
   const router = useRouter();
+  // A Relationship Manager can read the deal but not edit, delete or move it.
+  const [readOnly] = useState(() => isRelationshipManager(authService.getSessionUser()));
   const backHref = returnTo ?? "/dashboard/deals";
   const [activeTab, setActiveTab] = useState<DetailTab>(initialTab);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -166,13 +170,16 @@ export default function DealDetail({ deal, onDealChange, returnTo = null, initia
               }}
             />
           )}
-          <button
-            type="button"
-            onClick={() => setEditing(true)}
-            className="rounded-md border border-line px-4 py-2 text-sm font-medium text-fg hover:bg-paper"
-          >
-            Edit
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              className="rounded-md border border-line px-4 py-2 text-sm font-medium text-fg hover:bg-paper"
+            >
+              Edit
+            </button>
+          )}
+          {!readOnly && (
           <div className="lp-detail-menu relative">
             <button
               type="button"
@@ -208,6 +215,7 @@ export default function DealDetail({ deal, onDealChange, returnTo = null, initia
               </div>
             )}
           </div>
+          )}
         </div>
       </div>
 
@@ -237,7 +245,7 @@ export default function DealDetail({ deal, onDealChange, returnTo = null, initia
       <div className="mt-5 rounded-lg border border-line bg-surface p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Stage</h2>
-          {deal.stage !== "Lost" && (
+          {deal.stage !== "Lost" && !readOnly && (
             <button
               type="button"
               onClick={() => moveTo("Lost")}
@@ -270,7 +278,7 @@ export default function DealDetail({ deal, onDealChange, returnTo = null, initia
                 key={stage}
                 type="button"
                 aria-current={isCurrent ? "step" : undefined}
-                disabled={movingTo !== null}
+                disabled={readOnly || movingTo !== null}
                 onClick={() => moveTo(stage)}
                 className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 px-1.5 py-2.5 text-center text-xs font-medium transition-colors focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber disabled:cursor-wait sm:px-3 sm:text-sm ${
                   index > 0 ? "border-l border-line" : ""
@@ -287,7 +295,7 @@ export default function DealDetail({ deal, onDealChange, returnTo = null, initia
             {moveError}
           </p>
         )}
-        {isClosedStage(deal.stage) && (
+        {isClosedStage(deal.stage) && !readOnly && (
           <p className="mt-2 text-xs text-ink-soft">Click an earlier stage to reopen this deal.</p>
         )}
       </div>
