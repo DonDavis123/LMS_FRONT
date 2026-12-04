@@ -4,19 +4,15 @@ import FormWarning from "@/shared/components/FormWarning";
 import { useNoChangeGuard } from "@/shared/hooks/useNoChangeGuard";
 import { DateTimeInput } from "@/shared/components/DateInput";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ListChecks, Lock, Phone, Play, Square, Timer } from "lucide-react";
+import { Lock, Phone, Play, Square, Timer } from "lucide-react";
 import RecordingPicker from "@/features/calls/components/RecordingPicker";
 import type { PendingRecording } from "@/features/calls/types/callRecording.types";
 import { userService } from "@/features/users/services/userService";
-import type { LeadOwnerOption } from "@/features/auth/types/auth.types";
+import { isRelationshipManager, type LeadOwnerOption } from "@/features/auth/types/auth.types";
 import { authService } from "@/features/auth/services/authService";
 import OwnerPicker from "@/shared/components/OwnerPicker";
 import RelatedToPicker, { emptyRelatedTo, type RelatedToValue } from "@/shared/components/RelatedToPicker";
 import Spinner from "@/shared/components/Spinner";
-import Modal from "@/shared/components/Modal";
-import TaskForm from "@/features/tasks/components/TaskForm";
-import { TaskService } from "@/features/tasks/services/TaskService";
-import type { CreateTaskPayload } from "@/features/tasks/types/task.types";
 import { inputClass, Field, ModalFormHeader } from "@/shared/components/FormLayout";
 import Select from "@/shared/components/Select";
 import { useFormError } from "@/shared/hooks/useFormError";
@@ -151,9 +147,6 @@ export default function CallForm(props: CallFormProps) {
   const [error, setError, errorRef] = useFormError();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [recording, setRecording] = useState<PendingRecording | null>(null);
-  // "Create Task" from inside the call form (create mode only).
-  const [taskOpen, setTaskOpen] = useState(false);
-  const [tasksCreated, setTasksCreated] = useState(0);
 
   // Call timer (create only): Start -> Stop fills the start time and duration.
   const timerStartRef = useRef<number | null>(null);
@@ -224,12 +217,6 @@ export default function CallForm(props: CallFormProps) {
     const total = minutes * 60 + seconds;
     if (total > MAX_CALL_DURATION_SECONDS) return { error: "Call duration cannot exceed 24 hours." };
     return { seconds: total };
-  }
-
-  async function handleCreateTask(payload: CreateTaskPayload) {
-    await TaskService.createTask(payload);
-    setTaskOpen(false);
-    setTasksCreated((count) => count + 1);
   }
 
   async function handleSubmit(event: FormEvent) {
@@ -315,7 +302,6 @@ export default function CallForm(props: CallFormProps) {
   const notesLength = form.description.trim().length;
 
   return (
-    <>
     <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
       <ModalFormHeader
         title={mode === "create" ? (isCompleted ? "Log a Call" : "Schedule a Call") : "Edit Call"}
@@ -364,6 +350,7 @@ export default function CallForm(props: CallFormProps) {
                   owners={owners}
                   value={form.owner_id}
                   label={form.ownerLabel}
+                  disabled={isRelationshipManager(authService.getSessionUser())}
                   onChange={(id, label) => {
                     update("owner_id", id);
                     update("ownerLabel", label);
@@ -504,26 +491,9 @@ export default function CallForm(props: CallFormProps) {
       </div>
 
       <div className="flex shrink-0 items-center justify-between gap-3 border-t border-line px-5 py-3">
-        <div className="flex min-w-0 items-center gap-3">
-          {mode === "create" && (
-            <button
-              type="button"
-              onClick={() => setTaskOpen(true)}
-              disabled={isSubmitting}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-line px-3 py-2 text-sm font-medium text-fg shadow-sm transition hover:bg-paper disabled:opacity-60"
-            >
-              <ListChecks size={15} /> Create Task
-            </button>
-          )}
-          {tasksCreated > 0 && (
-            <span role="status" className="text-xs font-medium text-success">
-              {tasksCreated === 1 ? "Task created" : `${tasksCreated} tasks created`}
-            </span>
-          )}
-          <span className="hidden text-xs text-ink-soft sm:block">
-            {mode === "create" && isCompleted && !timerRunning ? `Duration: ${formatDuration(parseTotal(form))}` : ""}
-          </span>
-        </div>
+        <span className="hidden text-xs text-ink-soft sm:block">
+          {mode === "create" && isCompleted && !timerRunning ? `Duration: ${formatDuration(parseTotal(form))}` : ""}
+        </span>
         <div className="ml-auto flex gap-3">
           <button
             type="button"
@@ -543,13 +513,6 @@ export default function CallForm(props: CallFormProps) {
         </div>
       </div>
     </form>
-    {/* Sibling of the <form> (not a child) so the task form's submit never reaches the call form. */}
-    {mode === "create" && (
-      <Modal isOpen={taskOpen} onClose={() => setTaskOpen(false)}>
-        <TaskForm mode="create" initialRelated={form.related} onSubmit={handleCreateTask} onCancel={() => setTaskOpen(false)} />
-      </Modal>
-    )}
-    </>
   );
 }
 

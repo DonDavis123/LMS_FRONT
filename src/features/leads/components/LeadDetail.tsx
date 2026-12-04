@@ -6,6 +6,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { backLabelFor, getSafeReturnTo } from "@/shared/utils/returnTo";
 import { ChevronDown, MoreVertical } from "lucide-react";
 import { LeadService } from "@/features/leads/services/LeadService";
+import { authService } from "@/features/auth/services/authService";
+import { isRelationshipManager } from "@/features/auth/types/auth.types";
 import LeadStatusPipeline from "@/features/leads/components/LeadStatusPipeline";
 import LeadSummaryCard from "@/features/leads/components/LeadSummaryCard";
 import RecordTimeline from "@/shared/components/RecordTimeline";
@@ -47,6 +49,8 @@ export default function LeadDetail({ lead, onLeadChange }: LeadDetailProps) {
   const [callsVersion, setCallsVersion] = useState(0);
   const [showDetails, setShowDetails] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  // Converting creates companies and deals, which a Relationship Manager cannot manage.
+  const [canConvert] = useState(() => !isRelationshipManager(authService.getSessionUser()));
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [pendingStatus, setPendingStatus] = useState<LeadStatus | null>(null);
   // The company's own Lead Source / Status / Industry / Rating options.
@@ -127,12 +131,14 @@ async function handleStatusClick(status: LeadStatus) {
         </div>
 
         <div className="lp-actions flex flex-wrap items-center justify-end gap-2">
-          <Link
-            href={`/dashboard/leads/${lead.id}/convert`}
-            className="lp-action-primary rounded-md bg-ink px-4 py-2 text-sm font-semibold text-white hover:bg-ink-2"
-          >
-            Convert
-          </Link>
+          {canConvert && (
+            <Link
+              href={`/dashboard/leads/${lead.id}/convert`}
+              className="lp-action-primary rounded-md bg-ink px-4 py-2 text-sm font-semibold text-white hover:bg-ink-2"
+            >
+              Convert
+            </Link>
+          )}
           {CALLS_ENABLED && <LogCallFromRecord related={callRelated} onLogged={() => setCallsVersion((v) => v + 1)} />}
           <CreateTaskFromRecord related={{ personType: "lead", personId: lead.id, personLabel: lead.name || lead.email || "Lead", accountId: "", accountLabel: "" }} />
           <SendMailButton entity="leads" recordId={lead.id} recordName={lead.name || lead.email || "Lead"} email={lead.email} />

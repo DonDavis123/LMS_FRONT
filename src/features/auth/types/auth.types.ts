@@ -57,6 +57,16 @@ export function isAdmin(user: AuthUser | null): boolean {
 }
 
 /**
+ * Relationship Managers only see and own their own slice of the data (their
+ * leads/contacts and the tasks, meetings and calls tied to them). They cannot
+ * hand records to other users. The backend enforces this; the UI uses it to
+ * lock owner/host/assignee fields and hide actions they cannot use.
+ */
+export function isRelationshipManager(user: AuthUser | null): boolean {
+  return normalizeRole(user?.role) === "RELATIONSHIPMANAGER";
+}
+
+/**
  * Platform superadmins run the whole product (companies, their users, the
  * audit trail) and belong to no company, so they use the separate
  * `/platform` area instead of `/dashboard`. Deliberately NOT part of

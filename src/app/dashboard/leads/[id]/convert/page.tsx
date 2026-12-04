@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { authService } from "@/features/auth/services/authService";
+import { isRelationshipManager } from "@/features/auth/types/auth.types";
 import LeadConvert from "@/features/leads/components/LeadConvert";
 import { LeadService } from "@/features/leads/services/LeadService";
 import type { Lead } from "@/features/leads/types/lead.types";
@@ -15,6 +17,11 @@ export default function ConvertLeadPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    // Relationship Managers cannot convert leads: send them back to the lead.
+    if (isRelationshipManager(authService.getSessionUser())) {
+      router.replace(`/dashboard/leads/${params.id}`);
+      return;
+    }
     let cancelled = false;
     LeadService.getLead(params.id)
       .then((data) => {

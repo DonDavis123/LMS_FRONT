@@ -7,6 +7,7 @@ import { ChevronDown } from "lucide-react";
 import { userService } from "@/features/users/services/userService";
 import type { LeadOwnerOption } from "@/features/auth/types/auth.types";
 import { authService } from "@/features/auth/services/authService";
+import { isRelationshipManager } from "@/features/auth/types/auth.types";
 import OwnerPicker from "@/shared/components/OwnerPicker";
 import Spinner from "@/shared/components/Spinner";
 import {
@@ -147,6 +148,8 @@ export default function LeadForm({
   );
   const { warning, isUnchanged } = useNoChangeGuard(form, mode === "edit");
   const [owners, setOwners] = useState<LeadOwnerOption[]>([]);
+  // A Relationship Manager can only own their own leads, so the owner is fixed.
+  const [ownerLocked] = useState(() => isRelationshipManager(authService.getSessionUser()));
   // The company's own Lead Source / Status / Industry / Rating options.
   const { options: picklists, colors: picklistColors } = useLeadPicklists();
   const [error, setError, errorRef] = useFormError();
@@ -302,6 +305,7 @@ export default function LeadForm({
             owners={owners}
             value={form.owner_id}
             label={form.ownerLabel}
+            disabled={ownerLocked}
             onChange={(id, label) => {
               update("owner_id", id);
               update("ownerLabel", label);

@@ -6,7 +6,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { CalendarDays, ChevronDown, ChevronRight, Link2 } from "lucide-react";
 import { ModalFormHeader } from "@/shared/components/FormLayout";
 import { userService } from "@/features/users/services/userService";
-import type { LeadOwnerOption } from "@/features/auth/types/auth.types";
+import { isRelationshipManager, type LeadOwnerOption } from "@/features/auth/types/auth.types";
 import { authService } from "@/features/auth/services/authService";
 import Spinner from "@/shared/components/Spinner";
 import Time12hPicker from "@/shared/components/Time12hPicker";
@@ -173,6 +173,8 @@ export default function MeetingForm({
   });
   const { warning, isUnchanged } = useNoChangeGuard(form, mode === "edit");
   const [owners, setOwners] = useState<LeadOwnerOption[]>([]);
+  // A Relationship Manager can only host their own meetings.
+  const [hostLocked] = useState(() => isRelationshipManager(authService.getSessionUser()));
   const [participantUsers, setParticipantUsers] = useState<SelectedRecord[]>([]);
   const [usersLoading, setUsersLoading] = useState(true);
   const [error, setError, errorRef] = useFormError();
@@ -455,6 +457,7 @@ export default function MeetingForm({
             owners={owners}
             value={form.owner_id}
             label={form.ownerLabel}
+            disabled={hostLocked}
             onChange={(id, label) => {
               update("owner_id", id);
               update("ownerLabel", label);
@@ -803,11 +806,13 @@ function HostPicker({
   value,
   label,
   onChange,
+  disabled = false,
 }: {
   owners: LeadOwnerOption[];
   value: string;
   label: string;
   onChange: (id: string, label: string) => void;
+  disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -820,12 +825,14 @@ function HostPicker({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between border-0 border-b border-line bg-transparent py-2 text-left text-sm"
+        disabled={disabled}
+        aria-disabled={disabled}
+        className={`flex w-full items-center justify-between border-0 border-b border-line bg-transparent py-2 text-left text-sm ${disabled ? "cursor-not-allowed opacity-70" : ""}`}
       >
         <span className={value ? "text-fg" : "text-ink-soft"}>{label || "Select host…"}</span>
-        <ChevronDown size={14} className="text-ink-soft" />
+        {!disabled && <ChevronDown size={14} className="text-ink-soft" />}
       </button>
-      {open && (
+      {open && !disabled && (
         <div className="absolute left-0 top-full z-30 w-full rounded-md border border-line bg-surface shadow-xl">
           <div className="border-b border-line p-2">
             <input

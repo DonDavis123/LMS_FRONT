@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { userService } from "@/features/users/services/userService";
 import type { LeadOwnerOption } from "@/features/auth/types/auth.types";
 import { authService } from "@/features/auth/services/authService";
+import { isRelationshipManager } from "@/features/auth/types/auth.types";
 import OwnerPicker from "@/shared/components/OwnerPicker";
 import { emptyRelatedTo, type RelatedToValue } from "@/shared/components/RelatedToPicker";
 import ActivityRelatedPicker from "@/shared/components/ActivityRelatedPicker";
@@ -129,6 +130,8 @@ export default function TaskForm({
   const { warning, isUnchanged } = useNoChangeGuard(form, mode === "edit");
   const [owners, setOwners] = useState<LeadOwnerOption[]>([]);
   const [assignableUsers, setAssignableUsers] = useState<LeadOwnerOption[]>([]);
+  // A Relationship Manager owns their own tasks and cannot reassign or assign them.
+  const [restricted] = useState(() => isRelationshipManager(authService.getSessionUser()));
   const [error, setError, errorRef] = useFormError();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -139,12 +142,14 @@ export default function TaskForm({
       .catch(() => setOwners([]));
 
     const currentUserId = authService.getSessionUser()?.id;
-    userService
-      .getAssignableUsers({ excludeSelf: true })
-      // Also filtered here so the logged-in user is never offered, whatever
-      // the API returns.
-      .then((users) => setAssignableUsers(users.filter((user) => user.id !== currentUserId)))
-      .catch(() => setAssignableUsers([]));
+    if (!restricted) {
+      userService
+        .getAssignableUsers({ excludeSelf: true })
+        // Also filtered here so the logged-in user is never offered, whatever
+        // the API returns.
+        .then((users) => setAssignableUsers(users.filter((user) => user.id !== currentUserId)))
+        .catch(() => setAssignableUsers([]));
+    }
 
     if (mode === "create") {
       const current = authService.getSessionUser();
@@ -153,7 +158,7 @@ export default function TaskForm({
         update("ownerLabel", current.name);
       }
     }
-  }, [mode]);
+  }, [mode, restricted]);
 
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -250,6 +255,7 @@ export default function TaskForm({
               owners={owners}
               value={form.owner_id}
               label={form.ownerLabel}
+              disabled={restricted}
               onChange={(id, label) => {
                 update("owner_id", id);
                 update("ownerLabel", label);
@@ -257,30 +263,34 @@ export default function TaskForm({
             />
           </Field>
 
-          <Field label="Assigned To">
-            <OwnerPicker
-              owners={assignableUsers}
-              value={form.assigned_to_id}
-              label={form.assignedToLabel}
-              placeholder="Select user…"
-              onChange={(id, label) => {
-                update("assigned_to_id", id);
-                update("assignedToLabel", label);
-              }}
-            />
-            {form.assigned_to_id && (
-              <button
-                type="button"
-                onClick={() => {
-                  update("assigned_to_id", "");
-                  update("assignedToLabel", "");
+          {/* Relationship Managers cannot assign tasks: show an existing assignment read-only, otherwise hide the field. */}
+          {(!restricted || form.assigned_to_id) && (
+            <Field label="Assigned To">
+              <OwnerPicker
+                owners={assignableUsers}
+                value={form.assigned_to_id}
+                label={form.assignedToLabel}
+                placeholder="Select user…"
+                disabled={restricted}
+                onChange={(id, label) => {
+                  update("assigned_to_id", id);
+                  update("assignedToLabel", label);
                 }}
-                className="mt-1 text-xs text-ink-soft hover:text-fg"
-              >
-                Clear assignment
-              </button>
-            )}
-          </Field>
+              />
+              {form.assigned_to_id && !restricted && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    update("assigned_to_id", "");
+                    update("assignedToLabel", "");
+                  }}
+                  className="mt-1 text-xs text-ink-soft hover:text-fg"
+                >
+                  Clear assignment
+                </button>
+              )}
+            </Field>
+          )}
 
           <Field label="Due Date">
             <DateInput value={form.due_date} onChange={(value) => update("due_date", value)} ariaLabel="Task due date" />
