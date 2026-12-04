@@ -91,7 +91,7 @@ export interface CompanyListQuery {
 /* ── Company users ─────────────────────────────────────────────────────── */
 
 /** Roles a platform admin may assign when adding a user to a company. */
-export const COMPANY_USER_ROLES = ["ADMIN", "SUPERADMIN"] as const;
+export const COMPANY_USER_ROLES = ["ADMIN", "SUPERADMIN", "RELATIONSHIP_MANAGER"] as const;
 export type CompanyUserRole = (typeof COMPANY_USER_ROLES)[number];
 
 /** A company user row is the same shape the company's own user list uses. */

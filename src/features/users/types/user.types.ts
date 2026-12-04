@@ -9,10 +9,10 @@ import type { UserRole } from "@/features/auth/types/auth.types";
  */
 
 /** Every role the backend knows. Used for filtering and for labelling. */
-export const USER_ROLES = ["SUPERADMIN", "ADMIN", "SALES_MANAGER", "SALES_EXECUTIVE"] as const;
+export const USER_ROLES = ["SUPERADMIN", "ADMIN", "RELATIONSHIP_MANAGER", "SALES_MANAGER", "SALES_EXECUTIVE"] as const;
 
 /** Roles the backend lets a superadmin assign when creating or editing a user. */
-export const ASSIGNABLE_USER_ROLES = ["ADMIN", "SUPERADMIN"] as const;
+export const ASSIGNABLE_USER_ROLES = ["ADMIN", "SUPERADMIN", "RELATIONSHIP_MANAGER"] as const;
 export type AssignableUserRole = (typeof ASSIGNABLE_USER_ROLES)[number];
 
 /** One row of GET /users/. */

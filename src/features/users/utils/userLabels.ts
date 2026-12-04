@@ -4,6 +4,7 @@ import { normalizeEnumValue } from "@/shared/utils/enumValue";
 const ROLE_LABELS: Record<string, string> = {
   SUPERADMIN: "Superadmin",
   ADMIN: "Admin",
+  RELATIONSHIP_MANAGER: "Relationship Manager",
   SALES_MANAGER: "Sales Manager",
   SALES_EXECUTIVE: "Sales Executive",
   PLATFORM_SUPERADMIN: "Platform Admin",
