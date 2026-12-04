@@ -1,7 +1,6 @@
 import { LeadService } from "@/features/leads/services/LeadService";
 import { ContactService } from "@/features/contacts/services/ContactService";
 import { AccountService } from "@/features/accounts/services/AccountService";
-import type { FilterCondition } from "@/shared/components/FilterBar";
 
 export type RecordKind = "lead" | "contact" | "account";
 
@@ -26,22 +25,9 @@ export const RECORD_KIND_LABEL: Record<RecordKind, string> = {
   account: "Company",
 };
 
-// The backend list endpoints (/leads/, /contacts/, /accounts/) all accept a
-// `filters` JSON array. These are the text columns each one exposes for a
-// "contains" (case-insensitive) match.
-const SEARCH_FIELD: Record<RecordKind, string> = {
-  lead: "name",
-  contact: "name",
-  account: "account_name",
-};
-
-function buildFilters(kind: RecordKind, query: string): FilterCondition[] {
-  const value = query.trim();
-  // The API rejects empty filter values, so an empty search sends no filter
-  // at all and simply returns the first page ordered by name.
-  if (!value) return [];
-  return [{ field: SEARCH_FIELD[kind], operator: "contains", value }];
-}
+// The backend list endpoints (/leads/, /contacts/, /accounts/) accept a
+// free-text `search` param. It matches name, email, company/website and every
+// phone number field, so pickers find records by phone as well.
 
 /**
  * Server-side lookup used by every Lead / Contact / Account picker.
@@ -54,7 +40,8 @@ export async function searchRecords(
   page = 1,
   pageSize = 20
 ): Promise<RecordSearchPage> {
-  const params = { page, page_size: pageSize, filters: buildFilters(kind, query) };
+  // An empty search sends no `search` param and returns the first page.
+  const params = { page, page_size: pageSize, search: query.trim() };
 
   if (kind === "lead") {
     const res = await LeadService.getLeadsPage(params);
@@ -63,7 +50,7 @@ export async function searchRecords(
         id: row.id,
         kind,
         label: row.name || row.company_name || "Unnamed Lead",
-        sublabel: row.company_name || row.email || undefined,
+        sublabel: row.company_name || row.email || row.phone || row.mobile_number || undefined,
         email: row.email,
       })),
       res.pagination
@@ -77,7 +64,7 @@ export async function searchRecords(
         id: row.id,
         kind,
         label: row.name || "Unnamed Contact",
-        sublabel: row.email || row.account_name || undefined,
+        sublabel: row.email || row.account_name || row.phone || row.mobile || undefined,
         email: row.email,
       })),
       res.pagination
