@@ -15,7 +15,8 @@ import SearchBox from "@/shared/components/SearchBox";
 import DateRangeFilter from "@/shared/components/DateRangeFilter";
 import { hasDateRange, withDateRange, type DateRange } from "@/shared/utils/dateRangeFilter";
 import FilterBar, { type FilterCondition, type FilterFieldConfig } from "@/shared/components/FilterBar";
-import type { LeadOwnerOption } from "@/features/auth/types/auth.types";
+import { isRelationshipManager, type LeadOwnerOption } from "@/features/auth/types/auth.types";
+import { authService } from "@/features/auth/services/authService";
 import ExportMenu from "@/features/exports/components/ExportMenu";
 
 import { confirmDelete } from "@/shared/utils/confirmDelete";
@@ -69,6 +70,8 @@ export default function AccountList({
   onAccountDeleted,
 }: AccountListProps) {
   const router = useRouter();
+  // A Relationship Manager can view every company but not create, edit, delete or export them.
+  const [readOnly] = useState(() => isRelationshipManager(authService.getSessionUser()));
   const [owners, setOwners] = useState<LeadOwnerOption[]>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [selectionMode, setSelectionMode] = useState(false);
@@ -182,13 +185,17 @@ export default function AccountList({
           />
         </div>
         <div className="lp-head-actions order-2 ml-auto flex gap-2 sm:order-3">
-          <ExportMenu entity="accounts" noun="companies" query={exportQuery} total={pagination.total} disabled={isLoading} />
-          <Link
-            href="/dashboard/accounts/new"
-            className={createButtonClass}
-          >
-            <CreateButtonLabel>Create Company</CreateButtonLabel>
-          </Link>
+          {!readOnly && (
+            <>
+              <ExportMenu entity="accounts" noun="companies" query={exportQuery} total={pagination.total} disabled={isLoading} />
+              <Link
+                href="/dashboard/accounts/new"
+                className={createButtonClass}
+              >
+                <CreateButtonLabel>Create Company</CreateButtonLabel>
+              </Link>
+            </>
+          )}
         </div>
       </div>
       <DateRangeFilter value={dateRange} onChange={onDateRangeChange} />
@@ -222,7 +229,7 @@ export default function AccountList({
               ? "Try a different search term, remove a filter, or widen the date range."
               : "Companies you do business with show up here."}
           </p>
-          {!isFiltered && (
+          {!isFiltered && !readOnly && (
             <Link
               href="/dashboard/accounts/new"
               className={`mt-1 ${createButtonClass} !px-4 !py-2`}
@@ -281,12 +288,14 @@ export default function AccountList({
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
                         {selectionMode && <SelectionIndicator selected={selectedIds.has(account.id)} />}
-                        <RecordActionsMenu
-                        onEdit={() => router.push(`/dashboard/accounts/${account.id}?edit=1`)}
-                        onDelete={() => handleDelete(account)}
-                        onSelect={() => setSelectionMode(true)}
-                        recordId={account.id}
-                      />
+                        {!readOnly && (
+                          <RecordActionsMenu
+                            onEdit={() => router.push(`/dashboard/accounts/${account.id}?edit=1`)}
+                            onDelete={() => handleDelete(account)}
+                            onSelect={() => setSelectionMode(true)}
+                            recordId={account.id}
+                          />
+                        )}
                       </div>
                     </td>
                     <td className="px-4 py-3">

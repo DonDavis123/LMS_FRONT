@@ -21,7 +21,7 @@ import SearchBox from "@/shared/components/SearchBox";
 import DateRangeFilter from "@/shared/components/DateRangeFilter";
 import { hasDateRange, withDateRange, type DateRange } from "@/shared/utils/dateRangeFilter";
 import FilterBar, { type FilterCondition, type FilterFieldConfig } from "@/shared/components/FilterBar";
-import { isAdmin, isRelationshipManager, type LeadOwnerOption } from "@/features/auth/types/auth.types";
+import { isAdmin, type LeadOwnerOption } from "@/features/auth/types/auth.types";
 import { authStorage } from "@/infrastructure/auth/tokenStorage";
 import ExportMenu from "@/features/exports/components/ExportMenu";
 
@@ -94,13 +94,12 @@ export default function LeadList({
   // Only admins see "Import" and "Export" (the server enforces the same rule).
   // Read once on mount so server and client markup match.
   const [isAdminUser, setIsAdminUser] = useState(false);
-  // Converting creates companies and deals, which a Relationship Manager cannot manage.
-  const [canConvert, setCanConvert] = useState(false);
+  // Every role can convert the leads it can see (a Relationship Manager: their own).
+  const canConvert = true;
 
   useEffect(() => {
     const user = authStorage.getUser();
     setIsAdminUser(isAdmin(user));
-    setCanConvert(!isRelationshipManager(user));
   }, []);
 
   // The export holds what the list shows: same search, filters and sort, all pages.

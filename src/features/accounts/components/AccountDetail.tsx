@@ -20,6 +20,8 @@ import { ContactService } from "@/features/contacts/services/ContactService";
 import CreateTaskFromRecord from "@/shared/components/CreateTaskFromRecord";
 import SendMailButton from "@/features/mailing/components/SendMailButton";
 import AccountDocuments from "@/features/accounts/components/AccountDocuments";
+import { isRelationshipManager } from "@/features/auth/types/auth.types";
+import { authService } from "@/features/auth/services/authService";
 import RecordDeals from "@/features/deals/components/RecordDeals";
 
 import { confirmDelete } from "@/shared/utils/confirmDelete";
@@ -38,6 +40,8 @@ export default function AccountDetail({ account, onAccountChange }: AccountDetai
   const [activeTab, setActiveTab] = useState<DetailTab>("overview");
   const [showDetails, setShowDetails] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  // A Relationship Manager can view every company but not edit or delete it.
+  const [readOnly] = useState(() => isRelationshipManager(authService.getSessionUser()));
   // The company's own Industry / Rating / Ownership options.
   const { options: picklists } = useAccountPicklists();
   const [associatedContacts, setAssociatedContacts] = useState<AccountContactSummary[]>(account.contacts ?? []);
@@ -127,12 +131,15 @@ export default function AccountDetail({ account, onAccountChange }: AccountDetai
         <div className="lp-actions flex flex-wrap items-center justify-end gap-2">
           <CreateTaskFromRecord related={{ personType: "", personId: "", personLabel: "", accountId: account.id, accountLabel: account.account_name }} />
           <SendMailButton entity="accounts" recordId={account.id} recordName={account.account_name || "Company"} />
+          {!readOnly && (
           <Link
             href={`/dashboard/accounts/${account.id}?edit=1`}
             className="rounded-md border border-line px-4 py-2 text-sm font-medium text-fg hover:bg-paper"
           >
             Edit
           </Link>
+          )}
+          {!readOnly && (
           <div className="lp-detail-menu relative">
             <button
               type="button"
@@ -161,6 +168,7 @@ export default function AccountDetail({ account, onAccountChange }: AccountDetai
               </div>
             )}
           </div>
+          )}
         </div>
       </div>
 
@@ -275,5 +283,6 @@ function Row({ label, value, fullWidth = false, type = "text", options = [], edi
   label: string; value?: string | number | null; fullWidth?: boolean; type?: "text" | "date" | "number" | "textarea" | "select";
   options?: { value: string; label: string }[]; editable?: boolean; onSave?: (raw: string) => Promise<void>;
 }) {
-  return <InlineEditRow label={label} value={value} fullWidth={fullWidth} type={type} options={options} editable={editable} onSave={onSave} />;
+  const [readOnly] = useState(() => isRelationshipManager(authService.getSessionUser()));
+  return <InlineEditRow label={label} value={value} fullWidth={fullWidth} type={type} options={options} editable={editable && !readOnly} onSave={onSave} />;
 }

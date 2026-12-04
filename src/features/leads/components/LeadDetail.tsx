@@ -6,8 +6,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { backLabelFor, getSafeReturnTo } from "@/shared/utils/returnTo";
 import { ChevronDown, MoreVertical } from "lucide-react";
 import { LeadService } from "@/features/leads/services/LeadService";
-import { authService } from "@/features/auth/services/authService";
-import { isRelationshipManager } from "@/features/auth/types/auth.types";
 import LeadStatusPipeline from "@/features/leads/components/LeadStatusPipeline";
 import LeadSummaryCard from "@/features/leads/components/LeadSummaryCard";
 import RecordTimeline from "@/shared/components/RecordTimeline";
@@ -49,8 +47,8 @@ export default function LeadDetail({ lead, onLeadChange }: LeadDetailProps) {
   const [callsVersion, setCallsVersion] = useState(0);
   const [showDetails, setShowDetails] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  // Converting creates companies and deals, which a Relationship Manager cannot manage.
-  const [canConvert] = useState(() => !isRelationshipManager(authService.getSessionUser()));
+  // Every role can convert the leads it can see (a Relationship Manager: their own).
+  const canConvert = true;
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [pendingStatus, setPendingStatus] = useState<LeadStatus | null>(null);
   // The company's own Lead Source / Status / Industry / Rating options.

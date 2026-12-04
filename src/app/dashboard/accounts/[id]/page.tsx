@@ -6,6 +6,8 @@ import { Suspense } from "react";
 import { useEffect, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { getSafeReturnTo, withReturnTo } from "@/shared/utils/returnTo";
+import { authService } from "@/features/auth/services/authService";
+import { isRelationshipManager } from "@/features/auth/types/auth.types";
 import AccountDetail from "@/features/accounts/components/AccountDetail";
 import AccountForm from "@/features/accounts/components/AccountForm";
 import { AccountService } from "@/features/accounts/services/AccountService";
@@ -17,7 +19,7 @@ function AccountDetailPageInner() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const isEditing = searchParams.get("edit") === "1";
+  const isEditing = searchParams.get("edit") === "1" && !isRelationshipManager(authService.getSessionUser());
   const returnTo = getSafeReturnTo(searchParams.get("returnTo"));
 
   const [account, setAccount] = useState<Account | null>(null);
