@@ -10,6 +10,14 @@ export interface DailyCount {
   count: number;
 }
 
+export interface DashboardDeals {
+  total: number;
+  new_in_range: number;
+  /** Same-length window immediately before the selected range. */
+  new_previous_range: number;
+  won: number;
+}
+
 export interface DashboardStats {
   range_days: DashboardRange;
   generated_at: string;
@@ -24,6 +32,11 @@ export interface DashboardStats {
     by_source: { source: LeadSource; count: number }[];
     created_per_day: DailyCount[];
   };
+  /**
+   * Deals the signed-in Relationship Manager owns or that were created from one
+   * of their leads. null when the backend did not report it.
+   */
+  deals: DashboardDeals | null;
   /** Per-day/source data was built from a capped sample of leads. */
   is_sampled: boolean;
   /** At least one per-status count failed and was reported as 0. */

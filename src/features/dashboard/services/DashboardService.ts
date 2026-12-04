@@ -12,6 +12,7 @@ import type { SortState } from "@/shared/types/sort";
 import type {
   DailyCount,
   DashboardRange,
+  DashboardDeals,
   DashboardStats,
   MyTasksData,
   ScheduleItem,
@@ -96,9 +97,20 @@ function parseStatsResponse(raw: unknown, range: DashboardRange, now: Date): Das
       by_source: bySource,
       created_per_day: createdPerDay,
     },
+    deals: parseDeals(raw.deals),
     is_sampled: raw.is_sampled === true,
     is_partial: raw.is_partial === true,
   };
+}
+
+function parseDeals(value: unknown): DashboardDeals | null {
+  if (!isRecord(value)) return null;
+  const total = asCount(value.total);
+  const newInRange = asCount(value.new_in_range);
+  const newPrevious = asCount(value.new_previous_range);
+  const won = asCount(value.won);
+  if (total === null || newInRange === null || newPrevious === null || won === null) return null;
+  return { total, new_in_range: newInRange, new_previous_range: newPrevious, won };
 }
 
 /* ── Fallback: compose the same stats from the existing list endpoints ── */
@@ -176,6 +188,8 @@ async function composeStats(range: DashboardRange, now: Date, statuses: readonly
         inRange.leads.map((lead) => lead.created_at),
       ),
     },
+    // The list endpoints cannot report deals; the panel simply stays hidden.
+    deals: null,
     is_sampled: inRange.sampled,
     is_partial: statusResults.some((result) => result.status === "rejected"),
   };

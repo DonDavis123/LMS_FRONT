@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import DashboardStats from "@/features/dashboard/components/dashBoardStats";
+import DealsCreatedPanel from "@/features/dashboard/components/DealsCreatedPanel";
 import DashboardHero from "@/features/dashboard/components/DashboardHero";
 import LeadPipelineChart from "@/features/dashboard/components/LeadPipelineChart";
 import LeadSourceDonut from "@/features/dashboard/components/LeadSourceDonut";
@@ -11,6 +12,7 @@ import RecentLeadsList from "@/features/dashboard/components/RecentLeadsList";
 import UpcomingSchedule from "@/features/dashboard/components/UpcomingSchedule";
 import { useDashboardData } from "@/features/dashboard/hooks/useDashboardData";
 import type { AsyncState } from "@/features/dashboard/types/dashboard.types";
+import { isRelationshipManager } from "@/features/auth/types/auth.types";
 import { authStorage } from "@/infrastructure/auth/tokenStorage";
 
 export default function HomePage() {
@@ -97,6 +99,13 @@ export default function HomePage() {
         <div className="min-w-0 lg:col-span-5">
           <RecentLeadsList state={recentState} onRetry={dashboard.recent.reload} />
         </div>
+
+        {/* Relationship Managers have no Deals pages; this shows the deals created from their leads. */}
+        {isRelationshipManager(user) && (
+          <div className="min-w-0 empty:hidden lg:col-span-12">
+            <DealsCreatedPanel state={statsState} range={dashboard.range} onRetry={dashboard.stats.reload} />
+          </div>
+        )}
       </div>
     </div>
   );
