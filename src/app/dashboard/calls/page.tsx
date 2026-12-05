@@ -2,11 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { CalendarClock, CheckCheck } from "lucide-react";
 import { CALLS_ENABLED } from "@/features/calls/config";
 import CallList from "@/features/calls/components/CallList";
 import PlannedCalls from "@/features/calls/components/PlannedCalls";
 import CallForm from "@/features/calls/components/CallForm";
 import Modal from "@/shared/components/Modal";
+import SegmentedControl, { type SegmentOption } from "@/shared/components/SegmentedControl";
+import { CreateButtonLabel, createButtonClass } from "@/shared/components/FormLayout";
+import { useCountUp } from "@/shared/hooks/useCountUp";
 import { CallService } from "@/features/calls/services/CallService";
 import type { Call, CallRecordRow, CreateCallPayload, UpdateCallPayload } from "@/features/calls/types/call.types";
 import type { PendingRecording } from "@/features/calls/types/callRecording.types";
@@ -15,6 +19,8 @@ import type { FilterCondition } from "@/shared/components/FilterBar";
 import { usePersistedListFilters } from "@/features/savedFilters/hooks/usePersistedListFilters";
 import type { PaginationMeta } from "@/shared/types/pagination";
 import type { SortState } from "@/shared/types/sort";
+
+type CallsView = "planned" | "completed";
 
 type ModalState = { mode: "create" } | { mode: "edit"; call: Call } | null;
 
@@ -48,6 +54,9 @@ export default function CallsPage() {
   const [error, setError] = useState<string | null>(null);
   const [modalState, setModalState] = useState<ModalState>(null);
   const [toast, setToast] = useState<string | null>(null);
+  // One card, two views: upcoming calls and calls that already happened.
+  const [view, setView] = useState<CallsView>("planned");
+  const [plannedTotal, setPlannedTotal] = useState<number | null>(null);
   // Bumped whenever a call changes so the Planned Calls section reloads too.
   const [plannedRefreshKey, setPlannedRefreshKey] = useState(0);
   // Typing, filtering and sorting can fire requests faster than the server
@@ -122,30 +131,73 @@ export default function CallsPage() {
     await load(page);
   }
 
+  const hasQuery = filters.length > 0 || search.length > 0;
+  const shownPlanned = useCountUp(plannedTotal ?? 0);
+  const shownCompleted = useCountUp(pagination.total);
+  const viewOptions: SegmentOption<CallsView>[] = [
+    {
+      value: "planned",
+      label: (
+        <span className="inline-flex items-center gap-1.5">
+          <CalendarClock size={14} aria-hidden="true" />
+          Planned
+        </span>
+      ),
+      badge: plannedTotal === null ? undefined : shownPlanned,
+    },
+    {
+      value: "completed",
+      label: (
+        <span className="inline-flex items-center gap-1.5">
+          <CheckCheck size={14} aria-hidden="true" />
+          Completed
+        </span>
+      ),
+      // With a search or filter the total no longer means "all completed", so no badge then.
+      badge: hasQuery || (isLoading && pagination.total === 0) ? undefined : shownCompleted,
+    },
+  ];
+
   if (!CALLS_ENABLED) return null;
 
   return (
     <>
-      {/* One "Log a Call" button for both tables below. */}
-      <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
-        <p className="text-sm text-ink-soft">Upcoming and completed calls</p>
-        <button
-          type="button"
-          onClick={() => setModalState({ mode: "create" })}
-          className="whitespace-nowrap rounded-md bg-amber px-3 py-1.5 text-sm font-semibold text-fg transition hover:bg-amber-dark active:scale-[0.98]"
-        >
-          + Log a Call
-        </button>
-      </div>
+      <div className="lp-card lp-list-page">
+        <div className="lp-list-head flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-surface px-3 py-2.5 sm:px-4">
+          <div className="lp-head-title order-1 min-w-0">
+            <h1 className="font-serif text-lg leading-tight text-fg">Calls</h1>
+            <p className="text-xs text-ink-soft">
+              {view === "planned" ? "Upcoming calls, soonest first" : "Completed and missed calls, latest per lead or contact"}
+            </p>
+          </div>
+          <div className="lp-head-tools order-3 flex w-full min-w-0 items-center sm:order-2 sm:w-auto sm:flex-1 sm:px-2">
+            <div className="max-w-full overflow-x-auto">
+              <SegmentedControl options={viewOptions} value={view} onChange={setView} label="Calls view" mode="toggle" size="sm" />
+            </div>
+          </div>
+          <div className="lp-head-actions order-2 ml-auto flex gap-2 sm:order-3">
+            <button type="button" onClick={() => setModalState({ mode: "create" })} className={createButtonClass}>
+              <CreateButtonLabel>Log a Call</CreateButtonLabel>
+            </button>
+          </div>
+        </div>
 
+        {/* Both views stay mounted so the tab counts stay current; only the active one is shown. */}
+        <div className={view === "planned" ? "flex min-h-0 flex-1 flex-col animate-tab-panel" : "hidden"}>
       <PlannedCalls
+        onTotalChange={setPlannedTotal}
+        onCreateClick={() => setModalState({ mode: "create" })}
         refreshKey={plannedRefreshKey}
         onEditClick={(call) => setModalState({ mode: "edit", call })}
         onOpenClick={(call) => router.push(`/dashboard/calls/${call.id}`)}
         onDeleted={() => void load(page)}
       />
 
+        </div>
+
+        <div className={view === "completed" ? "flex min-h-0 flex-1 flex-col animate-tab-panel" : "hidden"}>
       <CallList
+        onCreateClick={() => setModalState({ mode: "create" })}
         rows={rows}
         pagination={pagination}
         isLoading={isLoading}
@@ -174,6 +226,8 @@ export default function CallsPage() {
           setPage(1);
         }}
       />
+        </div>
+      </div>
 
       <Modal isOpen={modalState !== null} onClose={() => setModalState(null)}>
         {modalState?.mode === "create" && (

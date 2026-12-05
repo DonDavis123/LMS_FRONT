@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { CalendarClock } from "lucide-react";
+import LeadFollowUpBadge from "@/features/leads/components/LeadFollowUpBadge";
+import { CreateButtonLabel, createButtonClass } from "@/shared/components/FormLayout";
 import RecordActionsMenu from "@/shared/components/RecordActionsMenu";
 import ServerPagination from "@/shared/components/ServerPagination";
 import type { PaginationMeta } from "@/shared/types/pagination";
@@ -13,7 +16,7 @@ import { confirmDelete } from "@/shared/utils/confirmDelete";
 import { openRowOnClick, openRowOnKey, rowFocusClass } from "@/shared/utils/rowOpen";
 import { notifyError } from "@/shared/utils/notify";
 
-const DEFAULT_PAGE_SIZE = 5;
+const DEFAULT_PAGE_SIZE = 10;
 
 const EMPTY_PAGINATION: PaginationMeta = {
   page: 1,
@@ -29,13 +32,17 @@ interface PlannedCallsProps {
   onOpenClick: (call: Call) => void;
   /** Called after a planned call is deleted so the page can reload its other table. */
   onDeleted?: () => void;
+  /** Reports the total number of planned calls (for the tab badge on the page). */
+  onTotalChange?: (total: number) => void;
+  /** Shown in the empty state so the first planned call is one click away. */
+  onCreateClick?: () => void;
 }
 
 /**
  * Calls that are scheduled but not made yet, the soonest first. Shown above the
  * table of calls that already happened.
  */
-export default function PlannedCalls({ refreshKey, onEditClick, onOpenClick, onDeleted }: PlannedCallsProps) {
+export default function PlannedCalls({ refreshKey, onEditClick, onOpenClick, onDeleted, onTotalChange, onCreateClick }: PlannedCallsProps) {
   const [calls, setCalls] = useState<Call[]>([]);
   const [pagination, setPagination] = useState<PaginationMeta>(EMPTY_PAGINATION);
   const [page, setPage] = useState(1);
@@ -76,6 +83,10 @@ export default function PlannedCalls({ refreshKey, onEditClick, onOpenClick, onD
     void load();
   }, [load, refreshKey]);
 
+  useEffect(() => {
+    if (!isLoading && !error) onTotalChange?.(pagination.total);
+  }, [isLoading, error, pagination.total, onTotalChange]);
+
   async function handleDelete(call: Call) {
     const name = call.lead_name || call.contact_name || "this record";
     if (!(await confirmDelete(`Delete the planned call with ${name}? This can't be undone.`))) return;
@@ -92,15 +103,7 @@ export default function PlannedCalls({ refreshKey, onEditClick, onOpenClick, onD
   }
 
   return (
-    <section className="lp-card mb-3 shrink-0 overflow-hidden" aria-label="Planned calls">
-      <div className="flex items-center justify-between gap-3 border-b border-line bg-surface px-3 py-2.5 sm:px-4">
-        <div className="min-w-0">
-          <h2 className="font-serif text-lg leading-tight text-fg">Planned Calls</h2>
-          <p className="text-xs text-ink-soft">
-            {pagination.total} upcoming {pagination.total === 1 ? "call" : "calls"}, soonest first
-          </p>
-        </div>
-      </div>
+    <section className="flex min-h-0 flex-1 flex-col" aria-label="Planned calls">
 
       {error && <p className="border-b border-line bg-danger-soft px-4 py-3 text-sm text-danger">{error}</p>}
 
@@ -111,10 +114,21 @@ export default function PlannedCalls({ refreshKey, onEditClick, onOpenClick, onD
           ))}
         </div>
       ) : calls.length === 0 ? (
-        <p className="px-4 py-6 text-center text-sm text-ink-soft">No planned calls. Use “Log a Call” to schedule one.</p>
+        <div className="flex flex-col items-center gap-3 px-4 py-14 text-center animate-scale-in">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-light text-slate">
+            <CalendarClock size={22} aria-hidden="true" className="animate-pop-in" />
+          </div>
+          <p className="font-serif text-lg text-fg">Nothing planned</p>
+          <p className="max-w-sm text-sm text-ink-soft">Schedule your next call and it will show up here, soonest first.</p>
+          {onCreateClick && (
+            <button type="button" onClick={onCreateClick} className={`mt-1 ${createButtonClass} !px-4 !py-2`}>
+              <CreateButtonLabel>Plan a call</CreateButtonLabel>
+            </button>
+          )}
+        </div>
       ) : (
         <>
-          <div className="max-h-[38vh] overflow-auto">
+          <div className="lp-table-scroll">
             <table className="w-full min-w-[900px] border-separate border-spacing-0 text-left text-sm">
               <thead>
                 <tr className="border-b border-line text-xs font-semibold uppercase tracking-wide text-ink-soft">
@@ -148,9 +162,9 @@ export default function PlannedCalls({ refreshKey, onEditClick, onOpenClick, onD
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
-                          <CallDirectionIcon callType={call.call_type} className="h-8 w-8" size={15} />
+                          <CallDirectionIcon callType={call.call_type} className="h-8 w-8 transition-transform duration-200 group-hover:scale-110" size={15} />
                           <div className="min-w-0">
-                            <span className="block max-w-[220px] truncate font-medium text-slate">{name}</span>
+                            <span className="block max-w-[220px] truncate font-medium text-slate group-hover:underline">{name}</span>
                             <p className="truncate text-xs text-ink-soft">
                               {recordLabel(isLead ? "LEAD" : "CONTACT")}
                               {call.account_name ? ` · ${call.account_name}` : ""}
@@ -158,7 +172,12 @@ export default function PlannedCalls({ refreshKey, onEditClick, onOpenClick, onD
                           </div>
                         </div>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-fg">{formatCallDateTime(call.call_start_time)}</td>
+                      <td className="px-4 py-3">
+                        <span className="block whitespace-nowrap text-fg">{formatCallDateTime(call.call_start_time)}</span>
+                        <span className="mt-1 inline-block">
+                          <LeadFollowUpBadge dueAt={call.call_start_time} />
+                        </span>
+                      </td>
                       <td className="px-4 py-3">
                         <CallOutcomeBadge outcome={call.outcome} status={call.status} />
                         <p className="mt-1 text-xs text-ink-soft">{call.call_type}</p>

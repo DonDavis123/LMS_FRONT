@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { PhoneCall } from "lucide-react";
+import { CreateButtonLabel, createButtonClass } from "@/shared/components/FormLayout";
 import RecordActionsMenu from "@/shared/components/RecordActionsMenu";
 import SortableHeader from "@/shared/components/SortableHeader";
 import SearchBox from "@/shared/components/SearchBox";
@@ -54,6 +56,7 @@ export default function CallList({
   pagination,
   isLoading,
   error,
+  onCreateClick,
   onEditClick,
   onOpenClick,
   onPageChange,
@@ -127,17 +130,14 @@ export default function CallList({
   }
 
   return (
-    <div className="lp-card lp-list-page">
-      <div className="lp-list-head flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-surface px-3 py-2.5 sm:px-4">
-        <div className="lp-head-title order-1 min-w-0">
-          <h1 className="font-serif text-lg leading-tight text-fg">Calls</h1>
-          <p className="text-xs text-ink-soft">
-            {pagination.total} {hasQuery ? "matching " : ""}
-            {pagination.total === 1 ? "lead / contact" : "leads / contacts"}
-            {hasQuery ? "" : " with calls"}
-          </p>
-        </div>
-        <div className="lp-head-tools order-3 flex w-full min-w-0 flex-wrap items-center gap-2 sm:order-2 sm:w-auto sm:flex-1 sm:px-2">
+    <section className="flex min-h-0 flex-1 flex-col" aria-label="Completed calls">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-paper/50 px-3 py-2 sm:px-4">
+        <p className="mr-auto text-xs text-ink-soft" aria-live="polite">
+          {pagination.total} {hasQuery ? "matching " : ""}
+          {pagination.total === 1 ? "lead / contact" : "leads / contacts"}
+          {hasQuery ? "" : " with calls"}
+        </p>
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
           <SearchBox
             value={search}
             onSearchChange={onSearchChange}
@@ -158,14 +158,22 @@ export default function CallList({
         </div>
       ) : rows.length === 0 ? (
         <div className="flex flex-col items-center gap-3 px-4 py-16 text-center animate-scale-in">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-light text-slate">
+            <PhoneCall size={22} aria-hidden="true" className="animate-pop-in" />
+          </div>
           <p className="font-serif text-lg text-fg">
             {hasQuery ? "No calls match your search or filters" : "No calls yet"}
           </p>
           <p className="max-w-sm text-sm text-ink-soft">
             {hasQuery
               ? "Try a different search term, or remove a filter."
-              : "Use the Log a Call button above to keep a record of every conversation."}
+              : "Keep a record of every conversation, and it will show up here."}
           </p>
+          {!hasQuery && onCreateClick && (
+            <button type="button" onClick={onCreateClick} className={`mt-1 ${createButtonClass} !px-4 !py-2`}>
+              <CreateButtonLabel>Log a Call</CreateButtonLabel>
+            </button>
+          )}
         </div>
       ) : (
         <>
@@ -208,7 +216,7 @@ export default function CallList({
 
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
-                          <CallDirectionIcon callType={call.call_type} className="h-8 w-8" size={15} />
+                          <CallDirectionIcon callType={call.call_type} className="h-8 w-8 transition-transform duration-200 group-hover:scale-110" size={15} />
                           <div className="min-w-0">
                             <button
                               type="button"
@@ -271,6 +279,6 @@ export default function CallList({
           />
         </>
       )}
-    </div>
+    </section>
   );
 }
