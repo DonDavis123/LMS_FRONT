@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Upload } from "lucide-react";
+import { CheckCircle2, Upload } from "lucide-react";
 import type { Lead, LeadStatus } from "@/features/leads/types/lead.types";
 import { useLeadPicklists } from "@/features/picklists/hooks/useLeadPicklists";
 import { toStatusOptions } from "@/features/picklists/utils/optionHelpers";
@@ -16,6 +16,10 @@ import BulkDeleteBar from "@/shared/components/BulkDeleteBar";
 import SelectionIndicator from "@/shared/components/SelectionIndicator";
 import ModernStatusSelect from "@/shared/components/ModernStatusSelect";
 import SortableHeader from "@/shared/components/SortableHeader";
+import SegmentedControl, { type SegmentOption } from "@/shared/components/SegmentedControl";
+import LeadFollowUpBadge from "@/features/leads/components/LeadFollowUpBadge";
+import { useCountUp } from "@/shared/hooks/useCountUp";
+import { useNow } from "@/shared/hooks/useNow";
 import type { SortState } from "@/shared/types/sort";
 import SearchBox from "@/shared/components/SearchBox";
 import DateRangeFilter from "@/shared/components/DateRangeFilter";
@@ -55,6 +59,21 @@ interface LeadListProps {
   onPageSizeChange: (pageSize: number) => void;
   onLeadDeleted: (id: string, message: string) => void;
   onLeadUpdated: (lead: Lead) => void;
+  /** Bumped by the page whenever the data is reloaded, so the quick-view counts reload too. */
+  refreshKey?: number;
+}
+
+type QuickView = "all" | "needs-action" | "no-activity";
+
+const NEEDS_ACTION_FIELD = "needs_action";
+const NO_ACTION_FIELD = "no_action";
+
+function hasFlag(filters: FilterCondition[], field: string): boolean {
+  return filters.some((c) => c.field === field && c.operator === "equals" && c.value === true);
+}
+
+function flagFilter(field: string): FilterCondition {
+  return { field, operator: "equals", value: true };
 }
 const ROW_REMOVE_MS = 200;
 
@@ -79,9 +98,11 @@ export default function LeadList({
   pagination,
   onPageChange,
   onPageSizeChange,
-  onLeadDeleted,onLeadUpdated
+  onLeadDeleted,onLeadUpdated,
+  refreshKey = 0,
 }: LeadListProps) {
   const router = useRouter();
+  const now = useNow();
   const [owners, setOwners] = useState<LeadOwnerOption[]>([]);
   // The company's own Lead Source / Status / Industry / Rating options.
   const { options: picklists, colors: picklistColors } = useLeadPicklists();
@@ -126,11 +147,52 @@ export default function LeadList({
       { field: "industry", label: "Industry", type: "choice", choices: toChoices(picklists.industry) },
       { field: "owner", label: "Lead Owner", type: "uuid", choices: owners.map((o) => ({ value: o.id, label: o.name })) },
       { field: "annual_revenue", label: "Annual Revenue", type: "number" },
+      { field: NEEDS_ACTION_FIELD, label: "Needs follow-up", type: "boolean" },
+      { field: NO_ACTION_FIELD, label: "No tasks or calls", type: "boolean" },
     ],
     [owners, picklists]
   );
 
   const pageItems = leads;
+
+  // Quick views are just shortcuts for two FilterBar conditions, so the view is
+  // derived from `filters` and can never drift from what the FilterBar shows.
+  const needsOn = hasFlag(filters, NEEDS_ACTION_FIELD);
+  const noneOn = hasFlag(filters, NO_ACTION_FIELD);
+  const quickView: QuickView = needsOn && !noneOn ? "needs-action" : noneOn && !needsOn ? "no-activity" : "all";
+
+  function handleQuickView(next: QuickView) {
+    const rest = filters.filter((c) => c.field !== NEEDS_ACTION_FIELD && c.field !== NO_ACTION_FIELD);
+    if (next === "all") onFiltersChange(rest);
+    else onFiltersChange([...rest, flagFilter(next === "needs-action" ? NEEDS_ACTION_FIELD : NO_ACTION_FIELD)]);
+  }
+
+  // Two cheap calls (page_size 1) just for `pagination.total`. null = not loaded yet or failed.
+  const [counts, setCounts] = useState<{ needs: number | null; none: number | null }>({ needs: null, none: null });
+  const [countsLoading, setCountsLoading] = useState(true);
+  useEffect(() => {
+    let cancelled = false;
+    setCountsLoading(true);
+    const total = (field: string) =>
+      LeadService.getLeadsPage({ page: 1, page_size: 1, filters: [flagFilter(field)] })
+        .then((data) => data.pagination.total)
+        .catch(() => null);
+    Promise.all([total(NEEDS_ACTION_FIELD), total(NO_ACTION_FIELD)]).then(([needs, none]) => {
+      if (cancelled) return;
+      setCounts({ needs, none });
+      setCountsLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshKey]);
+  const shownNeeds = useCountUp(counts.needs ?? 0);
+  const shownNone = useCountUp(counts.none ?? 0);
+  const quickOptions: SegmentOption<QuickView>[] = [
+    { value: "all", label: "All" },
+    { value: "needs-action", label: "Needs action", badge: counts.needs === null ? undefined : shownNeeds, badgeTone: "danger" },
+    { value: "no-activity", label: "No activity", badge: counts.none === null ? undefined : shownNone },
+  ];
 
   const bulkMail = useBulkMail({
     entity: "leads",
@@ -250,6 +312,21 @@ export default function LeadList({
       </div>
       <DateRangeFilter value={dateRange} onChange={onDateRangeChange} />
 
+      <div className="flex min-h-[3.25rem] items-center gap-3 border-b border-line bg-surface px-3 py-2 sm:px-4">
+        <div className="max-w-full overflow-x-auto">
+          <SegmentedControl
+            options={quickOptions}
+            value={quickView}
+            onChange={handleQuickView}
+            label="Lead quick views"
+            mode="toggle"
+            size="sm"
+            busy={isLoading}
+          />
+        </div>
+        {countsLoading && <span aria-hidden="true" className="h-5 w-16 shrink-0 animate-shimmer rounded-full" />}
+      </div>
+
       {error && (
         <p className="border-b border-line bg-danger-soft px-4 py-3 text-sm text-danger">{error}</p>
       )}
@@ -267,11 +344,14 @@ export default function LeadList({
       {isLoading ? (
         <LeadListSkeleton />
       ) : pageItems.length === 0 ? (
-        <EmptyState hasFilters={isFiltered} />
+        <EmptyState
+          hasFilters={isFiltered}
+          caughtUp={quickView === "needs-action" && filters.length === 1 && search.length === 0 && !hasDateRange(dateRange)}
+        />
       ) : (
         <>
           <div className="lp-table-scroll">
-            <table className="w-full min-w-[900px] text-left text-sm">
+            <table className="w-full min-w-[1020px] text-left text-sm">
               <thead>
                 <tr className="border-b border-line text-xs font-semibold uppercase tracking-wide text-ink-soft">
                   <th className="w-10 px-4 py-3" aria-label="Selection and actions">
@@ -290,6 +370,7 @@ export default function LeadList({
                   <SortableHeader label="Email" field="email" sort={sort} onSortChange={onSortChange} />
                   <SortableHeader label="Lead Source" field="lead_source" sort={sort} onSortChange={onSortChange} />
                   <SortableHeader label="Lead Status" field="lead_status" sort={sort} onSortChange={onSortChange} />
+                  <SortableHeader label="Follow-up" field="next_action_due_at" sort={sort} onSortChange={onSortChange} />
                   <SortableHeader label="Lead Owner" field="owner" sort={sort} onSortChange={onSortChange} />
                   <SortableHeader label="Created" field="created_at" sort={sort} onSortChange={onSortChange} />
                   <th className="lp-sticky-end px-4 py-3">Calls</th>
@@ -317,7 +398,10 @@ export default function LeadList({
                       removingId === lead.id ? "animate-row-remove" : ""
                     } ${highlightId === lead.id ? "animate-row-highlight" : ""}`}
                   >
-                    <td className="px-4 py-3">
+                    <td className="relative px-4 py-3">
+                      {now !== 0 && lead.next_action_due_at && new Date(lead.next_action_due_at).getTime() <= now && (
+                        <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-[3px] bg-danger max-md:hidden" />
+                      )}
                       <div className="flex items-center gap-2">
                         {selectionMode && <SelectionIndicator selected={selectedIds.has(lead.id)} />}
                         <RecordActionsMenu
@@ -382,6 +466,9 @@ export default function LeadList({
                         options={toStatusOptions(picklists.lead_status, lead.lead_status || "None", picklistColors.lead_status)}
                       />
                     </td>
+                    <td className="px-4 py-3">
+                      <LeadFollowUpBadge dueAt={lead.next_action_due_at} />
+                    </td>
                     <td className="px-4 py-3 text-ink-soft">{lead.owner?.name ?? "Unassigned"}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-ink-soft">{formatDateTime(lead.created_at) || "—"}</td>
                     <td className="lp-sticky-end px-4 py-3">
@@ -421,7 +508,20 @@ function LeadListSkeleton() {
   );
 }
 
-function EmptyState({ hasFilters }: { hasFilters: boolean }) {
+function EmptyState({ hasFilters, caughtUp }: { hasFilters: boolean; caughtUp: boolean }) {
+  if (caughtUp) {
+    return (
+      <div className="flex flex-col items-center gap-3 px-4 py-16 text-center animate-scale-in">
+        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-success/15 text-success">
+          <CheckCircle2 size={24} aria-hidden="true" className="animate-pop-in" />
+        </div>
+        <p className="font-serif text-lg text-fg">All caught up</p>
+        <p className="max-w-sm text-sm text-ink-soft">
+          Every lead has a planned or recent follow-up. New alerts will appear here when one is missed.
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col items-center gap-3 px-4 py-16 text-center animate-scale-in">
       <p className="font-serif text-lg text-fg">

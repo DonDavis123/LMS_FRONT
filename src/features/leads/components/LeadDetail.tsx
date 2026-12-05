@@ -7,6 +7,7 @@ import { backLabelFor, getSafeReturnTo } from "@/shared/utils/returnTo";
 import { ChevronDown, MoreVertical } from "lucide-react";
 import { LeadService } from "@/features/leads/services/LeadService";
 import LeadStatusPipeline from "@/features/leads/components/LeadStatusPipeline";
+import LeadAttentionCard from "@/features/leads/components/LeadAttentionCard";
 import LeadSummaryCard from "@/features/leads/components/LeadSummaryCard";
 import RecordTimeline from "@/shared/components/RecordTimeline";
 import InlineEditRow from "@/shared/components/InlineEditRow";
@@ -184,6 +185,9 @@ async function handleStatusClick(status: LeadStatus) {
       <div key={activeTab} className="animate-tab-panel">
       {activeTab === "overview" ? (
         <>
+          {/* Follow-up alert: only renders while an alert is pending or overdue. */}
+          <LeadAttentionCard lead={lead} onLeadChange={onLeadChange} />
+
           {/* Status pipeline */}
           <LeadStatusPipeline
             statuses={picklists.lead_status}

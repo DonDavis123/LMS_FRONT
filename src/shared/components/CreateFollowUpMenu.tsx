@@ -30,6 +30,8 @@ interface CreateFollowUpMenuProps {
   variant?: "icon" | "button";
   /** Extra classes for the trigger button. */
   className?: string;
+  /** Called after a task, reminder or meeting was created (not when the dialog is cancelled). */
+  onCreated?: () => void;
 }
 
 type Kind = "task" | "reminder" | "meeting";
@@ -56,6 +58,7 @@ export default function CreateFollowUpMenu({
   relatedEmail = null,
   variant = "icon",
   className = "",
+  onCreated,
 }: CreateFollowUpMenuProps) {
   const anchorRef = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -72,6 +75,7 @@ export default function CreateFollowUpMenu({
 
   function done(message: string, warning = false) {
     close();
+    onCreated?.();
     setToast({ message, warning });
     window.setTimeout(() => setToast(null), warning ? 6000 : 3000);
   }

@@ -86,6 +86,18 @@ function LeadsPageInner() {
     window.setTimeout(() => setToast(null), 3000);
   }
 
+  // Deep link from a "leads need action" notification: apply the filter once, then clean the URL.
+  useEffect(() => {
+    if (searchParams.get("view") !== "needs-action") return;
+    setFilters([
+      ...filters.filter((c) => c.field !== "needs_action" && c.field !== "no_action"),
+      { field: "needs_action", operator: "equals", value: true },
+    ]);
+    setPage(1);
+    router.replace("/dashboard/leads");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
+
   useEffect(() => {
     const createdId = searchParams.get("created");
     const message =
@@ -114,6 +126,7 @@ function LeadsPageInner() {
     <>
       <LeadList
         leads={leads}
+        refreshKey={refreshKey}
         isLoading={isLoading}
         error={error}
         highlightId={highlightId}

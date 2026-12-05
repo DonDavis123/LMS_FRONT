@@ -1,8 +1,10 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { Bell } from "lucide-react";
 import Modal from "@/shared/components/Modal";
 import { notificationTime, type Notification } from "@/features/notifications/types/notification.types";
+import { getNotificationTarget } from "@/features/notifications/utils/notificationTarget";
 import { formatLocalDateTime } from "@/shared/utils/dateTime";
 
 interface NotificationDetailDialogProps {
@@ -15,6 +17,15 @@ interface NotificationDetailDialogProps {
  * task or meeting). Shows exactly what the notification payload contains.
  */
 export default function NotificationDetailDialog({ notification, onClose }: NotificationDetailDialogProps) {
+  const router = useRouter();
+  const target = notification ? getNotificationTarget(notification) : null;
+  const action =
+    target?.kind === "lead"
+      ? { label: "Open lead", href: target.href }
+      : target?.kind === "lead_attention"
+        ? { label: "View leads needing action", href: target.href }
+        : null;
+
   return (
     <Modal
       isOpen={notification !== null}
@@ -40,7 +51,7 @@ export default function NotificationDetailDialog({ notification, onClose }: Noti
             {notification.message}
           </p>
 
-          <div className="mt-5 flex justify-end">
+          <div className="mt-5 flex justify-end gap-2">
             <button
               type="button"
               onClick={onClose}
@@ -48,6 +59,18 @@ export default function NotificationDetailDialog({ notification, onClose }: Noti
             >
               Close
             </button>
+            {action && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  router.push(action.href);
+                }}
+                className="rounded-md bg-ink px-4 py-2 text-sm font-medium text-white hover:bg-ink-2"
+              >
+                {action.label}
+              </button>
+            )}
           </div>
         </div>
       )}

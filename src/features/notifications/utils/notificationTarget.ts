@@ -13,12 +13,21 @@ export type NotificationTarget =
   | { kind: "meeting"; href: string }
   | { kind: "lead_import"; href: string }
   | { kind: "whatsapp_inbox"; href: string }
+  | { kind: "lead"; href: string }
+  | { kind: "lead_attention"; href: string }
   | { kind: "custom" };
 
 export function getNotificationTarget(notification: Notification): NotificationTarget {
   // A WhatsApp sync found new leads: they wait in the WhatsApp inbox.
   if (notification.notification_type === "WHATSAPP_NEW_LEADS") {
     return { kind: "whatsapp_inbox", href: "/dashboard/whatsapp" };
+  }
+  // Leads with no recent follow-up: one lead, or a digest pointing at the filtered list.
+  if (notification.notification_type === "LEAD_NO_ACTION_DIGEST") {
+    return { kind: "lead_attention", href: "/dashboard/leads?view=needs-action" };
+  }
+  if (notification.notification_type === "LEAD_NO_ACTION" && notification.lead_id) {
+    return { kind: "lead", href: `/dashboard/leads/${encodeURIComponent(notification.lead_id)}` };
   }
   if (notification.task_id) {
     return { kind: "task", href: `/dashboard/tasks/${encodeURIComponent(notification.task_id)}` };

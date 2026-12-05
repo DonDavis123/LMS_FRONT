@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Bell, BellOff, CalendarClock, CheckCheck, FileUp, MessageCircle, Undo2, Users, X } from "lucide-react";
+import { Bell, BellOff, BellRing, CalendarClock, CheckCheck, FileUp, MessageCircle, Undo2, Users, UsersRound, X } from "lucide-react";
 import {
   notificationTime,
   type Notification,
@@ -18,6 +18,8 @@ const TYPE_STYLE: Record<NotificationType, { icon: typeof Bell; tile: string }> 
   LEAD_IMPORT_FINISHED: { icon: FileUp, tile: "bg-success/15 text-success" },
   LEAD_IMPORT_UNDONE: { icon: Undo2, tile: "bg-danger/10 text-danger" },
   WHATSAPP_NEW_LEADS: { icon: MessageCircle, tile: "bg-success/15 text-success" },
+  LEAD_NO_ACTION: { icon: BellRing, tile: "bg-amber/15 text-amber-dark" },
+  LEAD_NO_ACTION_DIGEST: { icon: UsersRound, tile: "bg-danger/10 text-danger" },
 };
 
 interface NotificationDropdownProps {

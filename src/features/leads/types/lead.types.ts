@@ -131,6 +131,11 @@ export interface Lead {
   name_pending?: boolean;
   /** When the person first got in touch (detail only; WhatsApp leads). */
   first_contacted_at?: string | null;
+  /**
+   * When the owner will be alerted that nothing has been planned or logged for
+   * this lead. `null` = no alert will fire (closed, lost, converted, or already actioned).
+   */
+  next_action_due_at?: string | null;
   created_at: string;
   updated_at: string;
 }
