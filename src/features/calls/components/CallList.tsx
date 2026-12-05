@@ -1,18 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { PhoneCall } from "lucide-react";
 import { CreateButtonLabel, createButtonClass } from "@/shared/components/FormLayout";
 import RecordActionsMenu from "@/shared/components/RecordActionsMenu";
 import SortableHeader from "@/shared/components/SortableHeader";
-import SearchBox from "@/shared/components/SearchBox";
-import FilterBar, { type FilterCondition, type FilterFieldConfig } from "@/shared/components/FilterBar";
+import type { FilterCondition } from "@/shared/components/FilterBar";
 import ServerPagination from "@/shared/components/ServerPagination";
 import type { PaginationMeta } from "@/shared/types/pagination";
 import type { SortState } from "@/shared/types/sort";
-import type { LeadOwnerOption } from "@/features/auth/types/auth.types";
-import { userService } from "@/features/users/services/userService";
-import { CALL_OUTCOMES, CALL_TYPES } from "@/features/calls/types/call.types";
 import type { Call, CallRecordRow } from "@/features/calls/types/call.types";
 import { CallService } from "@/features/calls/services/CallService";
 import CallOutcomeBadge from "@/features/calls/components/CallOutcomeBadge";
@@ -36,19 +32,13 @@ interface CallListProps {
   onOpenClick?: (call: Call) => void;
   onPageChange: (page: number) => void;
   onRefresh: () => Promise<void>;
-  /** Applied (already debounced) search text. */
+  /** Applied search text and filters (edited in the page header); used for the count and empty state. */
   search: string;
-  onSearchChange: (search: string) => void;
   filters: FilterCondition[];
-  onFiltersChange: (filters: FilterCondition[]) => void;
   sort: SortState | null;
   onSortChange: (sort: SortState | null) => void;
   pageSize: number;
   onPageSizeChange: (pageSize: number) => void;
-}
-
-function toChoices(values: readonly string[]) {
-  return values.map((value) => ({ value, label: value }));
 }
 
 export default function CallList({
@@ -62,44 +52,13 @@ export default function CallList({
   onPageChange,
   onRefresh,
   search,
-  onSearchChange,
   filters,
-  onFiltersChange,
   sort,
   onSortChange,
   pageSize,
   onPageSizeChange,
 }: CallListProps) {
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [owners, setOwners] = useState<LeadOwnerOption[]>([]);
-
-  useEffect(() => {
-    userService.getLeadOwners().then(setOwners).catch(() => setOwners([]));
-  }, []);
-
-  // Filter fields. `field` is the backend filter key, not the column label.
-  const fields = useMemo<FilterFieldConfig[]>(
-    () => [
-      { field: "record_name", label: "Related To", type: "text" },
-      {
-        field: "record_type",
-        label: "Related To Type",
-        type: "choice",
-        choices: [
-          { value: "LEAD", label: "Lead" },
-          { value: "CONTACT", label: "Contact" },
-        ],
-      },
-      { field: "account_name", label: "Company", type: "text" },
-      { field: "outcome", label: "Outcome", type: "choice", choices: toChoices(CALL_OUTCOMES) },
-      { field: "call_type", label: "Call Type", type: "choice", choices: toChoices(CALL_TYPES) },
-      { field: "call_start_time", label: "Call Date", type: "date" },
-      { field: "duration_seconds", label: "Duration (seconds)", type: "number" },
-      { field: "owner", label: "Owner", type: "uuid", choices: owners.map((o) => ({ value: o.id, label: o.name })) },
-      { field: "description", label: "Notes", type: "text" },
-    ],
-    [owners],
-  );
 
   const hasQuery = filters.length > 0 || search.length > 0;
 
@@ -137,15 +96,6 @@ export default function CallList({
           {pagination.total === 1 ? "lead / contact" : "leads / contacts"}
           {hasQuery ? "" : " with calls"}
         </p>
-        <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
-          <SearchBox
-            value={search}
-            onSearchChange={onSearchChange}
-            placeholder="Search calls"
-            ariaLabel="Search calls"
-          />
-          <FilterBar fields={fields} filters={filters} onChange={onFiltersChange} />
-        </div>
       </div>
 
       {error && <p className="border-b border-line bg-danger-soft px-4 py-3 text-sm text-danger">{error}</p>}

@@ -8,9 +8,12 @@ import CallList from "@/features/calls/components/CallList";
 import PlannedCalls from "@/features/calls/components/PlannedCalls";
 import CallForm from "@/features/calls/components/CallForm";
 import Modal from "@/shared/components/Modal";
+import SearchBox from "@/shared/components/SearchBox";
+import FilterBar from "@/shared/components/FilterBar";
 import SegmentedControl, { type SegmentOption } from "@/shared/components/SegmentedControl";
 import { CreateButtonLabel, createButtonClass } from "@/shared/components/FormLayout";
 import { useCountUp } from "@/shared/hooks/useCountUp";
+import { useCallFilterFields } from "@/features/calls/hooks/useCallFilterFields";
 import { CallService } from "@/features/calls/services/CallService";
 import type { Call, CallRecordRow, CreateCallPayload, UpdateCallPayload } from "@/features/calls/types/call.types";
 import type { PendingRecording } from "@/features/calls/types/callRecording.types";
@@ -131,6 +134,7 @@ export default function CallsPage() {
     await load(page);
   }
 
+  const filterFields = useCallFilterFields();
   const hasQuery = filters.length > 0 || search.length > 0;
   const shownPlanned = useCountUp(plannedTotal ?? 0);
   const shownCompleted = useCountUp(pagination.total);
@@ -170,8 +174,24 @@ export default function CallsPage() {
               {view === "planned" ? "Upcoming calls, soonest first" : "Completed and missed calls, latest per lead or contact"}
             </p>
           </div>
-          <div className="lp-head-tools order-3 flex w-full min-w-0 items-center sm:order-2 sm:w-auto sm:flex-1 sm:px-2">
-            <div className="max-w-full overflow-x-auto">
+          {/* Same arrangement as Leads / Contacts: search + filter in the header (completed view only;
+              Planned has neither). The tabs come last in the DOM (so the phone layout styles the
+              search box) but are shown first. */}
+          <div className="lp-head-tools order-3 flex w-full min-w-0 flex-wrap items-center gap-2 sm:order-2 sm:w-auto sm:flex-1 sm:px-2">
+            {view === "completed" && (
+              <>
+                <SearchBox value={search} onSearchChange={handleSearchChange} placeholder="Search calls" ariaLabel="Search calls" />
+                <FilterBar
+                  fields={filterFields}
+                  filters={filters}
+                  onChange={(next) => {
+                    setFilters(next);
+                    setPage(1);
+                  }}
+                />
+              </>
+            )}
+            <div className="order-first max-w-full overflow-x-auto sm:mr-1">
               <SegmentedControl options={viewOptions} value={view} onChange={setView} label="Calls view" mode="toggle" size="sm" />
             </div>
           </div>
@@ -209,12 +229,7 @@ export default function CallsPage() {
         }}
         onRefresh={() => load(page)}
         search={search}
-        onSearchChange={handleSearchChange}
         filters={filters}
-        onFiltersChange={(next) => {
-          setFilters(next);
-          setPage(1);
-        }}
         sort={sort}
         onSortChange={(next) => {
           setSort(next);
