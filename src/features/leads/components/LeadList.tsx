@@ -10,6 +10,8 @@ import { useLeadPicklists } from "@/features/picklists/hooks/useLeadPicklists";
 import { toStatusOptions } from "@/features/picklists/utils/optionHelpers";
 import { getOptionColorStyle } from "@/shared/utils/optionColors";
 import { LeadService } from "@/features/leads/services/LeadService";
+import LeadStatusChangeModal from "@/features/leads/components/LeadStatusChangeModal";
+import { useLeadStatusChange } from "@/features/leads/hooks/useLeadStatusChange";
 import { userService } from "@/features/users/services/userService";
 import RecordActionsMenu from "@/shared/components/RecordActionsMenu";
 import BulkDeleteBar from "@/shared/components/BulkDeleteBar";
@@ -111,7 +113,9 @@ export default function LeadList({
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
-  const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
+  // Picking a status opens the note / due date dialog; the row shows a spinner while it saves.
+  const statusChange = useLeadStatusChange({ onChanged: onLeadUpdated });
+  const updatingStatusId = statusChange.savingLeadId;
   // Only admins see "Import" and "Export" (the server enforces the same rule).
   // Read once on mount so server and client markup match.
   const [isAdminUser, setIsAdminUser] = useState(false);
@@ -264,19 +268,8 @@ export default function LeadList({
   }
 
 
-  async function handleStatusChange(lead: Lead, status: LeadStatus) {
-    if (status === lead.lead_status || updatingStatusId) return;
-    setUpdatingStatusId(lead.id);
-    try {
-      await LeadService.updateLead(lead.id, { lead_status: status });
-      const updated = await LeadService.getLead(lead.id);
-      onLeadUpdated(updated);
-    } catch (error) {
-      console.error("Failed to update lead status:", error);
-      notifyError("Couldn't update the lead status. Try again.");
-    } finally {
-      setUpdatingStatusId(null);
-    }
+  function handleStatusChange(lead: Lead, status: LeadStatus) {
+    statusChange.requestChange(lead, status);
   }
 
   return (
@@ -347,6 +340,7 @@ export default function LeadList({
         selectAllMatching={bulkMail.selectAllMatching}
       />
       {bulkMail.dialog}
+      <LeadStatusChangeModal statusChange={statusChange} />
 
       {isLoading ? (
         <LeadListSkeleton />

@@ -7,6 +7,9 @@ import { backLabelFor, getSafeReturnTo } from "@/shared/utils/returnTo";
 import { ChevronDown, MoreVertical } from "lucide-react";
 import { LeadService } from "@/features/leads/services/LeadService";
 import LeadStatusPipeline from "@/features/leads/components/LeadStatusPipeline";
+import LeadStatusChangeModal from "@/features/leads/components/LeadStatusChangeModal";
+import LeadFollowUpCard from "@/features/leads/components/LeadFollowUpCard";
+import { useLeadStatusChange } from "@/features/leads/hooks/useLeadStatusChange";
 import LeadAttentionCard from "@/features/leads/components/LeadAttentionCard";
 import LeadSummaryCard from "@/features/leads/components/LeadSummaryCard";
 import RecordTimeline from "@/shared/components/RecordTimeline";
@@ -50,36 +53,19 @@ export default function LeadDetail({ lead, onLeadChange }: LeadDetailProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   // Every role can convert the leads it can see (a Relationship Manager: their own).
   const canConvert = true;
-  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
-  const [pendingStatus, setPendingStatus] = useState<LeadStatus | null>(null);
+  // Every status change goes through the note / due date dialog.
+  const statusChange = useLeadStatusChange({ onChanged: onLeadChange });
   // The company's own Lead Source / Status / Industry / Rating options.
   const { options: picklists } = useLeadPicklists();
 
-async function handleStatusClick(status: LeadStatus) {
-  if (status === lead.lead_status || isUpdatingStatus) return;
-
-  setIsUpdatingStatus(true);
-  setPendingStatus(status);
-
-  try {
-    // Update the status in the backend
-    await LeadService.updateLead(lead.id, {
-      lead_status: status,
-    });
-
-    // Fetch the complete updated lead
-    const updatedLead = await LeadService.getLead(lead.id);
-
-    // Update the page
-    onLeadChange(updatedLead);
-  } catch (error) {
-    console.error("Failed to update lead status:", error);
-    notifyError("Couldn't update the lead status. Try again.");
-  } finally {
-    setIsUpdatingStatus(false);
-    setPendingStatus(null);
+  function handleStatusClick(status: LeadStatus) {
+    statusChange.requestChange(lead, status);
   }
-}
+
+  // The inline "Lead Status" editors close as soon as a status is picked; the dialog takes over from there.
+  async function handleStatusRowSave(status: string) {
+    statusChange.requestChange(lead, status);
+  }
 
   async function updateField(field: string, raw: string) {
     const numeric = field === "number_of_employees" || field === "annual_revenue";
@@ -192,9 +178,12 @@ async function handleStatusClick(status: LeadStatus) {
           <LeadStatusPipeline
             statuses={picklists.lead_status}
             current={lead.lead_status}
-            pending={pendingStatus}
+            pending={statusChange.pendingStatus}
             onSelect={handleStatusClick}
           />
+
+          {/* Note and due date saved with the current status. */}
+          <LeadFollowUpCard lead={lead} onEdit={() => statusChange.requestEdit(lead)} />
 
           {/* Overview */}
           <div className={`mt-4 ${recordCardClass}`}>
@@ -205,7 +194,7 @@ async function handleStatusClick(status: LeadStatus) {
               <Row label="Lead Owner" value={lead.owner?.name} editable={false} />
               <Row label="Email" value={lead.email} onSave={(raw) => updateField("email", raw)} />
               <Row label="Phone" value={lead.phone} onSave={(raw) => updateField("phone", raw)} />
-              <Row label="Lead Status" value={lead.lead_status} onSave={(raw) => updateField("lead_status", raw)} type="select" options={toSelectOptions(picklists.lead_status, lead.lead_status)} />
+              <Row label="Lead Status" value={lead.lead_status} onSave={handleStatusRowSave} type="select" options={toSelectOptions(picklists.lead_status, lead.lead_status)} />
               <Row label="Description" value={lead.description} onSave={(raw) => updateField("description", raw)} type="textarea" fullWidth />
             </div>
           </div>
@@ -240,7 +229,7 @@ async function handleStatusClick(status: LeadStatus) {
                 <Row label="Phone" value={lead.phone} onSave={(raw) => updateField("phone", raw)} />
                 <Row label="Website" value={lead.website} onSave={(raw) => updateField("website", raw)} />
                 <Row label="Mobile" value={lead.mobile_number} onSave={(raw) => updateField("mobile_number", raw)} />
-                <Row label="Lead Status" value={lead.lead_status} onSave={(raw) => updateField("lead_status", raw)} type="select" options={toSelectOptions(picklists.lead_status, lead.lead_status)} />
+                <Row label="Lead Status" value={lead.lead_status} onSave={handleStatusRowSave} type="select" options={toSelectOptions(picklists.lead_status, lead.lead_status)} />
                 <Row label="Lead Source" value={lead.lead_source} onSave={(raw) => updateField("lead_source", raw)} type="select" options={toSelectOptions(picklists.lead_source, lead.lead_source)} />
                 <Row label="Rating" value={lead.rating} onSave={(raw) => updateField("rating", raw)} type="select" options={toSelectOptions(picklists.rating, lead.rating)} />
                 <Row label="Industry" value={lead.industry} onSave={(raw) => updateField("industry", raw)} type="select" options={toSelectOptions(picklists.industry, lead.industry)} />
@@ -280,6 +269,8 @@ async function handleStatusClick(status: LeadStatus) {
         <Timeline lead={lead} />
       )}
       </div>
+
+      <LeadStatusChangeModal statusChange={statusChange} />
     </div>
   );
 }

@@ -103,6 +103,59 @@ function highlightMessage(
     .map((part) => ({ text: part, bold: values.includes(part) }));
 }
 
+/** `metadata.changes` without the follow-up fields, which are shown as a note and a date chip instead of bolded in the message. */
+function messageChanges(changes: Record<string, ChangeEntry> | null): Record<string, ChangeEntry> | null {
+  if (!changes) return null;
+  const rest = Object.fromEntries(
+    Object.entries(changes).filter(([key]) => key !== "status_note" && key !== "next_due_date"),
+  );
+  return Object.keys(rest).length > 0 ? rest : null;
+}
+
+/** What a status change or follow-up edit carries beyond its message: the note and the next due date. */
+interface FollowUpDetails {
+  note: string | null;
+  noteRemoved: boolean;
+  /** Readable local date-time, e.g. "Dec 8, 2026, 9:00 AM". */
+  due: string | null;
+  dueWas: string | null;
+  dueRemoved: boolean;
+}
+
+function nonEmptyText(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function localDueLabel(value: unknown): string | null {
+  const text = nonEmptyText(value);
+  return text ? formatIsoDates(text) : null;
+}
+
+/**
+ * Reads the note and due date off a lead's LEAD_STATUS_CHANGED or LEAD_UPDATED
+ * event: `metadata.status_note` / `metadata.next_due_date` when a status
+ * changed, or the `status_note` / `next_due_date` entries of `metadata.changes`
+ * when only the follow-up was edited. Null when the event has neither.
+ */
+function getFollowUpDetails(event: TimelineEvent): FollowUpDetails | null {
+  const type = (event.event_type ?? event.type ?? "").toUpperCase();
+  if (type !== "LEAD_STATUS_CHANGED" && type !== "LEAD_UPDATED") return null;
+
+  const metadata = event.raw?.metadata as Record<string, unknown> | undefined;
+  const changes = getChanges(event);
+  const noteChange = changes?.status_note;
+  const dueChange = changes?.next_due_date;
+
+  const note = nonEmptyText(metadata?.status_note) ?? nonEmptyText(noteChange?.new_value);
+  const noteRemoved = !note && noteChange !== undefined && nonEmptyText(noteChange.old_value) !== null;
+  const due = localDueLabel(metadata?.next_due_date) ?? localDueLabel(dueChange?.new_value);
+  const dueWas = due && dueChange ? localDueLabel(dueChange.old_value) : null;
+  const dueRemoved = !due && dueChange !== undefined && localDueLabel(dueChange.old_value) !== null;
+
+  if (!note && !noteRemoved && !due && !dueRemoved) return null;
+  return { note, noteRemoved, due, dueWas, dueRemoved };
+}
+
 /** Readable labels for deal events when the backend sends only the raw event type. */
 const DEAL_EVENT_LABELS: Record<string, string> = {
   DEAL_CREATED: "Deal created",
@@ -453,7 +506,8 @@ export default function RecordTimeline({ module, recordId, showLeadOrigin = fals
                       const eventType = event.event_type ?? event.type;
                       const { Icon, tone } = iconFor(eventType);
                       const styles = toneStyles(tone);
-                      const changes = getChanges(event);
+                      const changes = messageChanges(getChanges(event));
+                      const followUp = getFollowUpDetails(event);
                       const isLast = index === dayEvents.length - 1;
                       const isLatest = offset + index === 0;
                       const delay = `${Math.min((offset + index) * 55, 650)}ms`;
@@ -540,6 +594,24 @@ export default function RecordTimeline({ module, recordId, showLeadOrigin = fals
                               )}
                               {event.description && (
                                 <p className="mt-1.5 text-sm text-ink-soft">{formatIsoDates(event.description)}</p>
+                              )}
+
+                              {followUp && (
+                                <div className="mt-2 space-y-2">
+                                  {followUp.note && (
+                                    <blockquote className="whitespace-pre-wrap break-words border-l-2 border-slate/40 pl-3 text-sm text-ink-soft">
+                                      {followUp.note}
+                                    </blockquote>
+                                  )}
+                                  {followUp.noteRemoved && <p className="text-xs text-ink-soft">Note removed</p>}
+                                  {(followUp.due || followUp.dueRemoved) && (
+                                    <span className="inline-flex max-w-full flex-wrap items-center gap-x-1.5 rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs font-medium text-fg">
+                                      <CalendarDays size={12} aria-hidden="true" className="shrink-0 text-ink-soft" />
+                                      {followUp.due ? `Next follow-up ${followUp.due}` : "Follow-up date removed"}
+                                      {followUp.dueWas && <span className="font-normal text-ink-soft">(was {followUp.dueWas})</span>}
+                                    </span>
+                                  )}
+                                </div>
                               )}
 
                               {hasLinks && (

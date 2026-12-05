@@ -136,6 +136,10 @@ export interface Lead {
    * this lead. `null` = no alert will fire (closed, lost, converted, or already actioned).
    */
   next_action_due_at?: string | null;
+  /** Note saved with the lead's current status (detail only). */
+  status_follow_up_note?: string | null;
+  /** Next due date chosen with the lead's current status (detail only). */
+  status_follow_up_due_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -171,7 +175,16 @@ export interface CreateLeadPayload {
   description?: string | null;
 }
 
-export type UpdateLeadPayload = Partial<CreateLeadPayload>;
+/**
+ * `status_note` and `next_due_date` belong to a status change: the backend
+ * rejects them unless `lead_status` is sent too. `next_due_date` is an ISO
+ * date-time (or `YYYY-MM-DD`, meaning the end of that day) and cannot be in the
+ * past. Null (or a blank note) clears the value.
+ */
+export type UpdateLeadPayload = Partial<CreateLeadPayload> & {
+  status_note?: string | null;
+  next_due_date?: string | null;
+};
 
 // --- Lead conversion (GET /leads/{id}/conversion-check/, POST /leads/{id}/convert/) ---
 

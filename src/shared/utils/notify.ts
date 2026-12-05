@@ -1,13 +1,23 @@
 /**
- * Non-blocking error toast, replacing `window.alert`.
+ * Non-blocking toasts, replacing `window.alert`.
  *
  * Same imperative approach as `confirmDelete`: no provider or context, so it
  * can be called from any handler. Toasts stack bottom-right, are announced to
- * screen readers (`role="alert"`), dismiss on their own and can be closed with
- * the button.
+ * screen readers (errors as `role="alert"`, successes as `role="status"`),
+ * dismiss on their own and can be closed with the button.
  */
 const REGION_ID = "lp-toast-region";
-const AUTO_DISMISS_MS = 6000;
+
+type ToastTone = "danger" | "success";
+
+const ACCENT_CLASS: Record<ToastTone, string> = {
+  danger: "border-l-danger",
+  success: "border-l-success",
+};
+const DISMISS_MS: Record<ToastTone, number> = {
+  danger: 6000,
+  success: 4000,
+};
 
 function getRegion(): HTMLElement {
   let region = document.getElementById(REGION_ID);
@@ -21,13 +31,12 @@ function getRegion(): HTMLElement {
   return region;
 }
 
-export function notifyError(message: string): void {
+function showToast(message: string, tone: ToastTone): void {
   if (typeof document === "undefined") return;
 
   const toast = document.createElement("div");
-  toast.setAttribute("role", "alert");
-  toast.className =
-    "pointer-events-auto flex items-start gap-3 rounded-lg border border-line border-l-4 border-l-danger bg-surface px-4 py-3 text-sm text-fg shadow-xl";
+  toast.setAttribute("role", tone === "danger" ? "alert" : "status");
+  toast.className = `pointer-events-auto flex items-start gap-3 rounded-lg border border-line border-l-4 ${ACCENT_CLASS[tone]} bg-surface px-4 py-3 text-sm text-fg shadow-xl`;
 
   const text = document.createElement("p");
   text.className = "min-w-0 flex-1";
@@ -45,8 +54,16 @@ export function notifyError(message: string): void {
     toast.remove();
   };
   close.addEventListener("click", dismiss);
-  timer = window.setTimeout(dismiss, AUTO_DISMISS_MS);
+  timer = window.setTimeout(dismiss, DISMISS_MS[tone]);
 
   toast.append(text, close);
   getRegion().append(toast);
+}
+
+export function notifyError(message: string): void {
+  showToast(message, "danger");
+}
+
+export function notifySuccess(message: string): void {
+  showToast(message, "success");
 }

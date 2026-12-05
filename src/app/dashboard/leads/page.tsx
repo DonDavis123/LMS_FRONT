@@ -160,7 +160,6 @@ function LeadsPageInner() {
         }}
         onLeadUpdated={(updated) => {
           setLeads((prev) => prev.map((lead) => (lead.id === updated.id ? updated : lead)));
-          showToast("Lead status updated successfully");
           // A closed lead leaves the list unless the list is filtered on "Closed".
           if (updated.lead_status?.trim().toLowerCase() === "closed" && !filtersSelectClosed(filters)) {
             setRefreshKey((value) => value + 1);
