@@ -103,10 +103,8 @@ export function useTaskView(view: TaskView, refreshKey: number) {
 
   const hasQuery = filters.length > 0 || search.length > 0;
 
-  const listProps = {
-    tasks: rows,
-    isLoading,
-    error,
+  // Search and filters live in the page header (like Leads), not in the list.
+  const toolbarProps = {
     search,
     onSearchChange: handleSearchChange,
     filters,
@@ -114,6 +112,14 @@ export function useTaskView(view: TaskView, refreshKey: number) {
       setFilters(next);
       setPage(1);
     },
+  };
+
+  const listProps = {
+    tasks: rows,
+    isLoading,
+    error,
+    search,
+    filters,
     sort,
     onSortChange: (next: SortState | null) => {
       setSort(next);
@@ -130,5 +136,5 @@ export function useTaskView(view: TaskView, refreshKey: number) {
     },
   };
 
-  return { listProps, setRows, pagination, isLoading, hasQuery };
+  return { listProps, toolbarProps, setRows, pagination, isLoading, hasQuery };
 }

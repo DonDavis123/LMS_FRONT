@@ -6,11 +6,14 @@ import { CheckCheck, ListTodo } from "lucide-react";
 import TaskList from "@/features/tasks/components/TaskList";
 import TaskForm from "@/features/tasks/components/TaskForm";
 import Modal from "@/shared/components/Modal";
+import SearchBox from "@/shared/components/SearchBox";
+import FilterBar from "@/shared/components/FilterBar";
 import SegmentedControl, { type SegmentOption } from "@/shared/components/SegmentedControl";
 import { CreateButtonLabel, createButtonClass } from "@/shared/components/FormLayout";
 import { useCountUp } from "@/shared/hooks/useCountUp";
 import { TaskService } from "@/features/tasks/services/TaskService";
 import { useTaskView } from "@/features/tasks/hooks/useTaskView";
+import { useTaskFilterFields } from "@/features/tasks/hooks/useTaskFilterFields";
 import type { CreateTaskPayload, Task } from "@/features/tasks/types/task.types";
 import type { TaskView } from "@/features/tasks/utils/taskView";
 import { isAdmin } from "@/features/auth/types/auth.types";
@@ -26,6 +29,8 @@ export default function TasksPage() {
   const [completedRefresh, setCompletedRefresh] = useState(0);
   const open = useTaskView("open", openRefresh);
   const completed = useTaskView("completed", completedRefresh);
+  const filterFields = useTaskFilterFields();
+  const activeToolbar = view === "open" ? open.toolbarProps : completed.toolbarProps;
   const [modalState, setModalState] = useState<ModalState>(null);
   const [toast, setToast] = useState<string | null>(null);
   // Read once on mount so server and client markup match.
@@ -108,8 +113,23 @@ export default function TasksPage() {
               {view === "open" ? "Tasks still to do" : "Finished tasks, waiting for verification"}
             </p>
           </div>
-          <div className="lp-head-tools order-3 flex w-full min-w-0 items-center sm:order-2 sm:w-auto sm:flex-1 sm:px-2">
-            <div className="max-w-full overflow-x-auto">
+          {/* Same arrangement as Leads / Contacts: search + filter in the header. The tabs come
+              last in the DOM (so the phone layout styles the search box) but are shown first. */}
+          <div className="lp-head-tools order-3 flex w-full min-w-0 flex-wrap items-center gap-2 sm:order-2 sm:w-auto sm:flex-1 sm:px-2">
+            <SearchBox
+              key={view}
+              value={activeToolbar.search}
+              onSearchChange={activeToolbar.onSearchChange}
+              placeholder="Search tasks"
+              ariaLabel="Search tasks"
+            />
+            <FilterBar
+              key={`filters-${view}`}
+              fields={view === "open" ? filterFields.open : filterFields.completed}
+              filters={activeToolbar.filters}
+              onChange={activeToolbar.onFiltersChange}
+            />
+            <div className="order-first max-w-full overflow-x-auto sm:mr-1">
               <SegmentedControl options={viewOptions} value={view} onChange={setView} label="Tasks view" mode="toggle" size="sm" />
             </div>
           </div>

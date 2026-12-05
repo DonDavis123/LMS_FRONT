@@ -1,30 +1,25 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { CheckCheck, CheckCircle2, ListTodo, Lock, ShieldCheck } from "lucide-react";
+import { useEffect, useState } from "react";
+import { CheckCheck, CheckCircle2, ListTodo, Lock } from "lucide-react";
 
 import RecordActionsMenu from "@/shared/components/RecordActionsMenu";
 import BulkDeleteBar from "@/shared/components/BulkDeleteBar";
 import SelectionIndicator from "@/shared/components/SelectionIndicator";
 import {
-  OPEN_TASK_STATUSES,
-  TASK_PRIORITIES,
   TASK_STATUSES,
-  TASK_VERIFICATION_STATUSES,
   type OpenTaskStatus,
   type Task,
 } from "@/features/tasks/types/task.types";
 import { TaskService } from "@/features/tasks/services/TaskService";
-import { filtersSelectVerified, isTaskVerified } from "@/features/tasks/utils/taskView";
+import { isTaskVerified } from "@/features/tasks/utils/taskView";
 import TaskVerificationBadge from "@/features/tasks/components/TaskVerificationBadge";
 import VerifyTasksDialog from "@/features/tasks/components/VerifyTasksDialog";
 import ReopenTaskDialog from "@/features/tasks/components/ReopenTaskDialog";
-import { userService } from "@/features/users/services/userService";
 import SortableHeader from "@/shared/components/SortableHeader";
-import SearchBox from "@/shared/components/SearchBox";
 import type { SortState } from "@/shared/types/sort";
-import FilterBar, { type FilterCondition, type FilterFieldConfig } from "@/shared/components/FilterBar";
-import { isAdmin, type LeadOwnerOption } from "@/features/auth/types/auth.types";
+import type { FilterCondition } from "@/shared/components/FilterBar";
+import { isAdmin } from "@/features/auth/types/auth.types";
 import { authStorage } from "@/infrastructure/auth/tokenStorage";
 
 import { confirmDelete } from "@/shared/utils/confirmDelete";
@@ -48,11 +43,9 @@ interface TaskListProps {
   onCreateClick: () => void;
   onEditClick: (task: Task) => void;
   onOpenClick: (task: Task) => void;
-  /** Applied (already debounced) search text. */
+  /** Applied search text and filters (edited in the page header); used for empty states and the count. */
   search: string;
-  onSearchChange: (search: string) => void;
   filters: FilterCondition[];
-  onFiltersChange: (filters: FilterCondition[]) => void;
   sort: SortState | null;
   onSortChange: (sort: SortState | null) => void;
   pageSize: number;
@@ -65,10 +58,6 @@ interface TaskListProps {
   onTasksVerified?: (ids: string[], message: string) => void;
   /** Completed tab, admins: a verified task was reopened. */
   onTaskReopened?: (task: Task) => void;
-}
-
-function toChoices(values: readonly string[]) {
-  return values.map((v) => ({ value: v, label: v }));
 }
 
 const PRIORITY_STYLES: Record<string, string> = {
@@ -149,9 +138,7 @@ export default function TaskList({
   onEditClick,
   onOpenClick,
   search,
-  onSearchChange,
   filters,
-  onFiltersChange,
   sort,
   onSortChange,
   pageSize,
@@ -164,8 +151,6 @@ export default function TaskList({
   onTaskReopened,
 }: TaskListProps) {
   const isCompleted = variant === "completed";
-  const [owners, setOwners] = useState<LeadOwnerOption[]>([]);
-  const [assignableUsers, setAssignableUsers] = useState<LeadOwnerOption[]>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [selectionMode, setSelectionMode] = useState(false);
   const [bulkDeleting, setBulkDeleting] = useState(false);
@@ -182,46 +167,7 @@ export default function TaskList({
     setIsAdminUser(isAdmin(authStorage.getUser()));
   }, []);
 
-  useEffect(() => {
-    userService.getLeadOwners().then(setOwners).catch(() => setOwners([]));
-    userService.getAssignableUsers().then(setAssignableUsers).catch(() => setAssignableUsers([]));
-  }, []);
-
-  const fields = useMemo<FilterFieldConfig[]>(() => {
-    const ownerChoices = owners.map((o) => ({ value: o.id, label: o.name }));
-    const owner: FilterFieldConfig = { field: "owner", label: "Owner", type: "uuid", choices: ownerChoices };
-    const assignedTo: FilterFieldConfig = {
-      field: "assigned_to",
-      label: "Assigned To",
-      type: "uuid",
-      choices: assignableUsers.map((o) => ({ value: o.id, label: o.name })),
-    };
-    const priority: FilterFieldConfig = { field: "priority", label: "Priority", type: "choice", choices: toChoices(TASK_PRIORITIES) };
-
-    if (isCompleted) {
-      return [
-        { field: "verification", label: "Verification", type: "choice", choices: toChoices(TASK_VERIFICATION_STATUSES) },
-        { field: "completed_at", label: "Completed On", type: "datetime" },
-        { field: "completed_by", label: "Completed By", type: "uuid", choices: ownerChoices },
-        { field: "verified_by", label: "Verified By", type: "uuid", choices: ownerChoices },
-        owner,
-        assignedTo,
-        priority,
-        { field: "due_date", label: "Due Date", type: "date" },
-      ];
-    }
-    return [
-      priority,
-      { field: "status", label: "Status", type: "choice", choices: toChoices(OPEN_TASK_STATUSES) },
-      { field: "due_date", label: "Due Date", type: "date" },
-      owner,
-      assignedTo,
-      { field: "created_at", label: "Created", type: "datetime" },
-    ];
-  }, [owners, assignableUsers, isCompleted]);
-
   const hasQuery = filters.length > 0 || search.length > 0;
-  const showingVerified = isCompleted && filtersSelectVerified(filters);
 
   useSelectionKeyboard(selectionMode, selectedIds.size, handleBulkDelete);
 
@@ -371,49 +317,11 @@ export default function TaskList({
 
   return (
     <section className="flex min-h-0 flex-1 flex-col" aria-label={isCompleted ? "Completed tasks" : "Open tasks"}>
-      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-paper/50 px-3 py-2 sm:px-4">
-        <p className="mr-auto text-xs text-ink-soft" aria-live="polite">
+      <div className="shrink-0 border-b border-line bg-paper/50 px-3 py-2 sm:px-4">
+        <p className="text-xs text-ink-soft" aria-live="polite">
           {countLabel}
         </p>
-        <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
-          <SearchBox value={search} onSearchChange={onSearchChange} placeholder="Search tasks" ariaLabel="Search tasks" />
-          <FilterBar fields={fields} filters={filters} onChange={onFiltersChange} />
-        </div>
       </div>
-
-      {isCompleted && (
-        <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-line bg-paper/50 px-3 py-1.5 text-xs text-ink-soft sm:px-4">
-          <ShieldCheck size={13} aria-hidden="true" className="shrink-0" />
-          {showingVerified ? (
-            <>
-              <span>Showing verified tasks</span>
-              <button
-                type="button"
-                onClick={() => onFiltersChange(filters.filter((condition) => condition.field !== "verification"))}
-                className="font-medium text-slate hover:underline"
-              >
-                Back to pending
-              </button>
-            </>
-          ) : (
-            <>
-              <span>Verified tasks are closed and hidden. Use the Verification filter to see them.</span>
-              <button
-                type="button"
-                onClick={() =>
-                  onFiltersChange([
-                    ...filters.filter((condition) => condition.field !== "verification"),
-                    { field: "verification", operator: "equals", value: "Verified" },
-                  ])
-                }
-                className="font-medium text-slate hover:underline"
-              >
-                Show verified
-              </button>
-            </>
-          )}
-        </div>
-      )}
 
       {error && (
         <p className="border-b border-line bg-danger-soft px-4 py-3 text-sm text-danger">{error}</p>
