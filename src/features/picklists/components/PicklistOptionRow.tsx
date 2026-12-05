@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
-import { BellOff, Check, ChevronDown, ChevronUp, GripVertical, Lock, Palette, Pencil, Trash2, X } from "lucide-react";
+import { BellOff, CalendarClock, Check, ChevronDown, ChevronUp, GripVertical, Lock, Palette, Pencil, Trash2, X } from "lucide-react";
 import Switch from "@/shared/components/Switch";
 import Spinner from "@/shared/components/Spinner";
 import OptionColorPicker from "@/features/picklists/components/OptionColorPicker";
@@ -28,6 +28,8 @@ interface PicklistOptionRowProps {
   onRename: (option: PicklistOption, value: string) => Promise<string | null>;
   /** Only passed for Lead Status: shows the "Stops alerts" switch. */
   onToggleStopsAlerts?: (option: PicklistOption) => void;
+  /** Only passed for Lead Status: shows the "Due date" switch. */
+  onToggleRequiresDueDate?: (option: PicklistOption) => void;
   onToggleActive: (option: PicklistOption) => void;
   onColorChange: (option: PicklistOption, color: string) => void;
   onDelete: (option: PicklistOption) => void;
@@ -62,6 +64,7 @@ export default function PicklistOptionRow({
   isDropTarget,
   onRename,
   onToggleStopsAlerts,
+  onToggleRequiresDueDate,
   onToggleActive,
   onColorChange,
   onDelete,
@@ -242,6 +245,12 @@ export default function PicklistOptionRow({
                   Alerts off
                 </span>
               )}
+              {onToggleRequiresDueDate && option.requires_due_date && (
+                <span className="inline-flex animate-pop-in items-center gap-1 rounded-full bg-amber/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-dark">
+                  <CalendarClock size={10} aria-hidden="true" />
+                  Due date required
+                </span>
+              )}
               {!option.is_active && (
                 <span className="rounded-full bg-amber/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-dark">
                   Hidden
@@ -308,6 +317,22 @@ export default function PicklistOptionRow({
                   onChange={() => onToggleStopsAlerts(option)}
                   loading={isBusy}
                   ariaLabel={`${option.stops_inactivity_alerts ? "Allow" : "Stop"} follow-up alerts for ${option.value}`}
+                />
+              </span>
+            )}
+
+            {onToggleRequiresDueDate && (
+              <span
+                className="mr-1 flex items-center gap-1 text-xs font-medium text-ink-soft"
+                title="Leads can only move to this status with a next due date"
+              >
+                <CalendarClock size={14} aria-hidden="true" />
+                <span className="hidden sm:inline">Due date</span>
+                <Switch
+                  checked={option.requires_due_date}
+                  onChange={() => onToggleRequiresDueDate(option)}
+                  loading={isBusy}
+                  ariaLabel={`${option.requires_due_date ? "Don't require" : "Require"} a next due date for ${option.value}`}
                 />
               </span>
             )}

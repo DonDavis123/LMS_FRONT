@@ -29,6 +29,8 @@ export interface PicklistOption {
   usage_count: number | null;
   /** Lead Status only: leads with this status never trigger follow-up alerts. */
   stops_inactivity_alerts: boolean;
+  /** Lead Status only: moving a lead to this status needs a next due date. */
+  requires_due_date: boolean;
 }
 
 export interface PicklistField {
@@ -50,6 +52,8 @@ export interface UpdatePicklistOptionPayload {
   color?: string;
   /** Lead Status only. */
   stops_inactivity_alerts?: boolean;
+  /** Lead Status only. */
+  requires_due_date?: boolean;
 }
 
 export interface DeletePicklistOptionResult {

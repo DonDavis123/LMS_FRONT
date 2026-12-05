@@ -25,6 +25,9 @@ export type AccountPicklists = Record<AccountPicklistField, string[]>;
 /** The company's chosen colour (a palette key) per option text, per field. Options without one are absent. */
 export type PicklistColors = Record<string, Record<string, string>>;
 
+/** Per field, per option text: does choosing it need a next due date? Only Lead Status uses it. */
+export type PicklistDueDateFlags = Record<string, Record<string, boolean>>;
+
 export interface PicklistsByModule {
   leads: LeadPicklists;
   contacts: ContactPicklists;
@@ -91,6 +94,7 @@ interface CacheEntry<T> {
   /** The signed-in user the list belongs to — never reuse it for another company. */
   ownerId: string | null;
   colors: PicklistColors;
+  dueDate: PicklistDueDateFlags;
 }
 
 interface ModuleState<T> {
@@ -135,6 +139,7 @@ export function loadPicklists<M extends PicklistModule>(
     .then((fields) => {
       const data = { ...DEFAULTS[module] } as Record<string, string[]>;
       const colors: PicklistColors = {};
+      const dueDate: PicklistDueDateFlags = {};
       for (const key of Object.keys(DEFAULTS[module])) {
         const match = fields.find((item) => item.field === key);
         if (!match) continue;
@@ -145,9 +150,12 @@ export function loadPicklists<M extends PicklistModule>(
         colors[key] = Object.fromEntries(
           active.filter((option) => option.color).map((option) => [option.value, option.color]),
         );
+        dueDate[key] = Object.fromEntries(
+          active.map((option) => [option.value, option.requires_due_date === true]),
+        );
       }
       const result = data as unknown as PicklistsByModule[M];
-      slot.cache = { data: result, at: Date.now(), ownerId: owner, colors };
+      slot.cache = { data: result, at: Date.now(), ownerId: owner, colors, dueDate };
       return result;
     })
     .finally(() => {
@@ -188,6 +196,8 @@ export function usePicklists<M extends PicklistModule>(
   options: PicklistsByModule[M];
   /** Chosen colour per option text, per field — e.g. `colors.lead_status["Hot Lead"]`. */
   colors: PicklistColors;
+  /** Which options need a next due date — e.g. `requiresDueDate.lead_status["Contacted"]`. */
+  requiresDueDate: PicklistDueDateFlags;
   isLoading: boolean;
   error: boolean;
 } {
@@ -195,6 +205,9 @@ export function usePicklists<M extends PicklistModule>(
     () => validCache(module)?.data ?? (DEFAULTS[module] as PicklistsByModule[M]),
   );
   const [colors, setColors] = useState<PicklistColors>(() => validCache(module)?.colors ?? {});
+  const [requiresDueDate, setRequiresDueDate] = useState<PicklistDueDateFlags>(
+    () => validCache(module)?.dueDate ?? {},
+  );
   const [isLoading, setIsLoading] = useState(() => validCache(module) === null);
   const [error, setError] = useState(false);
 
@@ -205,6 +218,7 @@ export function usePicklists<M extends PicklistModule>(
         if (cancelled) return;
         setOptions(data);
         setColors(validCache(module)?.colors ?? {});
+        setRequiresDueDate(validCache(module)?.dueDate ?? {});
         setError(false);
       })
       .catch(() => {
@@ -219,7 +233,7 @@ export function usePicklists<M extends PicklistModule>(
     };
   }, [module]);
 
-  return { options, colors, isLoading, error };
+  return { options, colors, requiresDueDate, isLoading, error };
 }
 
 /** The company's own Lead Source / Status / Industry / Rating options. */

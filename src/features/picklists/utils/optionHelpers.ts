@@ -1,5 +1,7 @@
 import type { ModernStatusOption } from "@/shared/components/ModernStatusSelect";
 import type { SelectOption } from "@/shared/components/Select";
+import type { PicklistDueDateFlags } from "@/features/picklists/hooks/useLeadPicklists";
+import { isTerminalStatus } from "@/features/leads/utils/followUpPresets";
 
 /**
  * Keeps a record's current value selectable even after an admin hid or removed
@@ -80,4 +82,16 @@ export function toStatusOptions(
     tone: leadStatusPillTone(value),
     color: colors?.[value] || undefined,
   }));
+}
+
+/**
+ * Does moving a lead to `status` need a next due date? Uses the company's
+ * setting; until it has loaded (or for a status that has since been hidden)
+ * it falls back to the built-in rule: every working status asks, "None" and
+ * the closing statuses do not. The backend enforces the real setting.
+ */
+export function leadStatusRequiresDueDate(flags: PicklistDueDateFlags, status: string): boolean {
+  const saved = flags.lead_status?.[status];
+  if (saved !== undefined) return saved;
+  return status.trim().toLowerCase() !== "none" && !isTerminalStatus(status);
 }

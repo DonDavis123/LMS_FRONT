@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { AlertCircle, BellOff, CheckCircle2, Info, Plus, RefreshCw } from "lucide-react";
+import { AlertCircle, BellOff, CalendarClock, CheckCircle2, Info, Plus, RefreshCw } from "lucide-react";
 import Spinner from "@/shared/components/Spinner";
+import Switch from "@/shared/components/Switch";
 import { Tabs } from "@/shared/components/Tabs";
 import { extractApiError } from "@/shared/utils/apiError";
 import { PicklistService } from "@/features/picklists/services/PicklistService";
@@ -68,6 +69,8 @@ export default function PicklistManager() {
 
   const [newValue, setNewValue] = useState("");
   const [newColor, setNewColor] = useState("");
+  // Lead Status only: a new status asks for a next due date unless turned off.
+  const [newRequiresDueDate, setNewRequiresDueDate] = useState(true);
   const [addError, setAddError] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const addInputRef = useRef<HTMLInputElement>(null);
@@ -84,6 +87,7 @@ export default function PicklistManager() {
   const moduleMeta = getPicklistModuleMeta(activeModule);
   const meta = moduleMeta.fields.find((item) => item.field === activeField) ?? moduleMeta.fields[0];
   const options = data[meta.field] ?? NO_OPTIONS;
+  const isLeadStatus = activeModule === "leads" && meta.field === "lead_status";
   const activeCount = options.filter((option) => option.is_active).length;
   const hiddenCount = options.length - activeCount;
 
@@ -191,11 +195,18 @@ export default function PicklistManager() {
     setIsAdding(true);
     setAddError(null);
     try {
-      const created = await PicklistService.createOption(field, value, activeModule, newColor);
+      const created = await PicklistService.createOption(
+        field,
+        value,
+        activeModule,
+        newColor,
+        isLeadStatus ? newRequiresDueDate : undefined,
+      );
       patchField(field, (list) => [...list, created]);
       invalidatePicklists(activeModule);
       setNewValue("");
       setNewColor("");
+      setNewRequiresDueDate(true);
       showToast("success", `Added “${created.value}” to ${meta.label}`);
       addInputRef.current?.focus();
     } catch (error) {
@@ -296,6 +307,38 @@ export default function PicklistManager() {
         list.map((item) =>
           item.id === option.id ? { ...item, stops_inactivity_alerts: option.stops_inactivity_alerts } : item,
         ),
+      );
+      showToast("error", extractApiError(error, "Couldn't update this option. Try again."));
+    } finally {
+      setBusy(option.id, false);
+    }
+  }
+
+  /* ── Requires due date (Lead Status only) ────────────────────────── */
+
+  async function handleToggleRequiresDueDate(option: PicklistOption) {
+    const field = activeField;
+    const next = !option.requires_due_date;
+    setBusy(option.id, true);
+    // Optimistic: flip right away, roll back if the save fails.
+    patchField(field, (list) =>
+      list.map((item) => (item.id === option.id ? { ...item, requires_due_date: next } : item)),
+    );
+    try {
+      const updated = await PicklistService.updateOption(option.id, { requires_due_date: next });
+      patchField(field, (list) =>
+        list.map((item) => (item.id === option.id ? { ...item, ...updated, usage_count: item.usage_count } : item)),
+      );
+      invalidatePicklists(activeModule);
+      showToast(
+        "success",
+        updated.requires_due_date
+          ? `A due date is now required for “${updated.value}”`
+          : `A due date is now optional for “${updated.value}”`,
+      );
+    } catch (error) {
+      patchField(field, (list) =>
+        list.map((item) => (item.id === option.id ? { ...item, requires_due_date: option.requires_due_date } : item)),
       );
       showToast("error", extractApiError(error, "Couldn't update this option. Try again."));
     } finally {
@@ -468,10 +511,19 @@ export default function PicklistManager() {
               </div>
               <p className="mt-0.5 text-sm text-ink-soft">{meta.description}</p>
               {activeModule === "leads" && activeField === "lead_status" && (
-                <p className="mt-1 flex items-start gap-1.5 text-xs text-ink-soft">
-                  <BellOff size={13} className="mt-px shrink-0" aria-hidden="true" />
-                  <span>Turn on “Stops alerts” for statuses that end a lead&apos;s follow-up, such as Closed or Lost.</span>
-                </p>
+                <div className="mt-1.5 space-y-1">
+                  <p className="flex items-start gap-1.5 text-xs text-ink-soft">
+                    <BellOff size={13} className="mt-px shrink-0" aria-hidden="true" />
+                    <span>Turn on “Stops alerts” for statuses that end a lead&apos;s follow-up, such as Closed or Lost.</span>
+                  </p>
+                  <p className="flex items-start gap-1.5 text-xs text-ink-soft">
+                    <CalendarClock size={13} className="mt-px shrink-0" aria-hidden="true" />
+                    <span>
+                      Turn on “Due date” for statuses that must always come with a next follow-up date. Your team can&apos;t
+                      move a lead into them without choosing one.
+                    </span>
+                  </p>
+                </div>
               )}
 
               {/* Add */}
@@ -516,6 +568,23 @@ export default function PicklistManager() {
                       ariaLabel="Colour of the new option"
                     />
                   </div>
+                  {isLeadStatus && (
+                    <div className="mt-2.5 flex items-center justify-between gap-3 rounded-lg border border-line bg-paper/60 px-3 py-1.5">
+                      <span className="flex min-w-0 items-start gap-2 text-xs text-ink-soft">
+                        <CalendarClock size={14} className="mt-0.5 shrink-0 text-amber-dark" aria-hidden="true" />
+                        <span>
+                          <span className="font-semibold text-fg">Require a next due date</span>
+                          <span className="block">Leads can only move to this status with a follow-up date.</span>
+                        </span>
+                      </span>
+                      <Switch
+                        checked={newRequiresDueDate}
+                        onChange={setNewRequiresDueDate}
+                        disabled={isAdding}
+                        ariaLabel="Require a next due date for the new status"
+                      />
+                    </div>
+                  )}
                   {addError && (
                     <p role="alert" className="mt-1.5 text-xs text-danger">
                       {addError}
@@ -560,6 +629,11 @@ export default function PicklistManager() {
                       onToggleStopsAlerts={
                         activeModule === "leads" && activeField === "lead_status" && !option.is_system
                           ? handleToggleStopsAlerts
+                          : undefined
+                      }
+                      onToggleRequiresDueDate={
+                        activeModule === "leads" && activeField === "lead_status" && !option.is_system
+                          ? handleToggleRequiresDueDate
                           : undefined
                       }
                       onToggleActive={handleToggleActive}

@@ -3,7 +3,7 @@
 import FormWarning from "@/shared/components/FormWarning";
 import { useNoChangeGuard } from "@/shared/hooks/useNoChangeGuard";
 import { useEffect, useState, type FormEvent } from "react";
-import { ChevronDown } from "lucide-react";
+import { CalendarClock, ChevronDown } from "lucide-react";
 import { userService } from "@/features/users/services/userService";
 import type { LeadOwnerOption } from "@/features/auth/types/auth.types";
 import { authService } from "@/features/auth/services/authService";
@@ -19,8 +19,14 @@ import {
   Section,
 } from "@/shared/components/FormLayout";
 import ModernStatusSelect from "@/shared/components/ModernStatusSelect";
+import { DateTimeInput } from "@/shared/components/DateInput";
 import { useLeadPicklists } from "@/features/picklists/hooks/useLeadPicklists";
-import { toSelectOptions, toStatusOptions } from "@/features/picklists/utils/optionHelpers";
+import {
+  leadStatusRequiresDueDate,
+  toSelectOptions,
+  toStatusOptions,
+} from "@/features/picklists/utils/optionHelpers";
+import { isPastValue, localValueToIso } from "@/features/leads/utils/followUpPresets";
 import {
   type CreateLeadPayload,
   type Lead,
@@ -151,7 +157,9 @@ export default function LeadForm({
   // A Relationship Manager can only own their own leads, so the owner is fixed.
   const [ownerLocked] = useState(() => isRelationshipManager(authService.getSessionUser()));
   // The company's own Lead Source / Status / Industry / Rating options.
-  const { options: picklists, colors: picklistColors } = useLeadPicklists();
+  const { options: picklists, colors: picklistColors, requiresDueDate } = useLeadPicklists();
+  // Changing the status while editing also asks for the next follow-up date.
+  const [followUpDue, setFollowUpDue] = useState("");
   const [error, setError, errorRef] = useFormError();
   const [notice, setNotice] = useState<string | null>(null);
   const [attempted, setAttempted] = useState(false);
@@ -186,11 +194,18 @@ export default function LeadForm({
     setForm((prev) => ({ ...prev, [key]: value }));
   }
 
-  function buildPayload(): CreateLeadPayload | null {
+  const statusChanged = mode === "edit" && !!initialLead && form.lead_status !== initialLead.lead_status;
+  const dueRequired = statusChanged && leadStatusRequiresDueDate(requiresDueDate, form.lead_status);
+
+  function buildPayload(): (CreateLeadPayload & { next_due_date?: string | null }) | null {
     setAttempted(true);
     // Collect every problem so the banner lists them all, not just the first.
     const problems = [
       ...(form.name.trim() ? [] : ["Name is required."]),
+      ...(dueRequired && !followUpDue
+        ? [`A next follow-up date is required for the “${form.lead_status}” status.`]
+        : []),
+      ...(statusChanged && followUpDue && isPastValue(followUpDue) ? ["The next follow-up date has already passed."] : []),
       ...allContactFieldErrors([
         ["phone", form.phone, true],
         ["email", form.email],
@@ -202,7 +217,9 @@ export default function LeadForm({
       return null;
     }
     setError(null);
+    const dueIso = statusChanged && followUpDue ? localValueToIso(followUpDue) : null;
     return {
+      ...(dueIso ? { next_due_date: dueIso } : {}),
       name: form.name.trim(),
       company_name: form.company_name.trim() || null,
       owner_id: form.owner_id,
@@ -430,6 +447,41 @@ export default function LeadForm({
                 options={toStatusOptions(picklists.lead_status, form.lead_status, picklistColors.lead_status)}
               />
             </Field>
+
+            {statusChanged && (
+              <div
+                className={`animate-fade-in-up rounded-xl border p-3.5 transition-colors duration-300 sm:col-span-2 ${
+                  !dueRequired
+                    ? "border-line bg-paper/50"
+                    : followUpDue
+                      ? "border-success/30 bg-success-soft/40"
+                      : attempted
+                        ? "border-danger/40 bg-danger-soft/50"
+                        : "border-amber/40 bg-amber/5"
+                }`}
+              >
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                  <span className="flex items-center gap-1.5 text-[13px] font-semibold tracking-wide text-fg">
+                    <CalendarClock size={15} aria-hidden="true" className="text-amber-dark" />
+                    Next follow-up
+                    {dueRequired && (
+                      <span aria-hidden="true" className="text-danger">
+                        *
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-xs text-ink-soft">
+                    {dueRequired ? `Required for “${form.lead_status}”` : "Optional"}
+                  </span>
+                </div>
+                <DateTimeInput value={followUpDue} onChange={setFollowUpDue} ariaLabel="Next follow-up" />
+                {attempted && dueRequired && !followUpDue && (
+                  <p role="alert" className="mt-1.5 text-xs text-danger">
+                    Choose a follow-up date to save this status.
+                  </p>
+                )}
+              </div>
+            )}
 
             <Field label="Rating">
               <Select

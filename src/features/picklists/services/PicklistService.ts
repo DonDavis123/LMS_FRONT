@@ -42,10 +42,13 @@ export const PicklistService = {
     value: string,
     module: PicklistModule = "leads",
     color?: string,
+    /** Lead Status only. Left out, the backend asks for a due date by default. */
+    requiresDueDate?: boolean,
   ): Promise<PicklistOption> {
     const { data } = await apiClient.post<PicklistOption>(`${base(module)}/${field}/create/`, {
       value,
       ...(color ? { color } : {}),
+      ...(requiresDueDate === undefined ? {} : { requires_due_date: requiresDueDate }),
     });
     return data;
   },

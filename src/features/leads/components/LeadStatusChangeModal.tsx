@@ -10,7 +10,7 @@ import { useNow } from "@/shared/hooks/useNow";
 import { isoToLocalInputValue } from "@/shared/utils/dateTime";
 import { getOptionColorStyle } from "@/shared/utils/optionColors";
 import { useLeadPicklists } from "@/features/picklists/hooks/useLeadPicklists";
-import { effectiveOptionColor } from "@/features/picklists/utils/optionHelpers";
+import { effectiveOptionColor, leadStatusRequiresDueDate } from "@/features/picklists/utils/optionHelpers";
 import type { LeadStatusChange } from "@/features/leads/hooks/useLeadStatusChange";
 import {
   FOLLOW_UP_PRESETS,
@@ -101,11 +101,15 @@ function StatusChangeForm({ target, isSaving, onSubmit, onCancel }: StatusChange
   const [serverError, setServerError] = useState<string | null>(null);
   const [errorTick, setErrorTick] = useState(0);
   const [pastTick, setPastTick] = useState(0);
+  // Counts save attempts made without the required date, so the message can shake again.
+  const [missingTick, setMissingTick] = useState(0);
 
   const noteRef = useRef<HTMLTextAreaElement>(null);
   const dueRef = useRef<HTMLDivElement>(null);
-  const { colors } = useLeadPicklists();
+  const { colors, requiresDueDate } = useLeadPicklists();
   const statusColors = colors.lead_status ?? {};
+  // The company decides, per status, whether a next follow-up date is a must.
+  const dueRequired = leadStatusRequiresDueDate(requiresDueDate, status);
   const now = new Date(useNow() || Date.now());
 
   const noteId = useId();
@@ -125,6 +129,7 @@ function StatusChangeForm({ target, isSaving, onSubmit, onCancel }: StatusChange
   const dueChanged = due !== initialDue;
   const description = due ? describeFollowUp(due, now) : null;
   const isPastError = dueChanged && isPastValue(due, now);
+  const dueReady = Boolean(due) && !isPastError;
   const nearLimit = note.length >= NOTE_WARN_AT;
   const hasExistingFollowUp = Boolean(lead.status_follow_up_note || lead.status_follow_up_due_at);
 
@@ -159,6 +164,12 @@ function StatusChangeForm({ target, isSaving, onSubmit, onCancel }: StatusChange
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isSaving) return;
+
+    if (dueRequired && !due) {
+      setMissingTick((tick) => tick + 1);
+      dueRef.current?.querySelector<HTMLInputElement>("input")?.focus();
+      return;
+    }
 
     if (dueChanged && isPastValue(due, new Date())) {
       setPastTick((tick) => tick + 1);
@@ -216,7 +227,7 @@ function StatusChangeForm({ target, isSaving, onSubmit, onCancel }: StatusChange
               Saving replaces the current follow-up. Each status keeps its own note and date.
             </p>
           )}
-          {isTerminalStatus(status) && (
+          {isTerminalStatus(status) && !dueRequired && (
             <p className="mt-2 flex items-start gap-1.5 text-xs text-ink-soft">
               <Info size={13} aria-hidden="true" className="mt-px shrink-0" />
               Follow-up alerts usually stop for this status. You can still add a note or a date.
@@ -272,12 +283,49 @@ function StatusChangeForm({ target, isSaving, onSubmit, onCancel }: StatusChange
           )}
         </div>
 
-        <div role="group" aria-labelledby={dueLabelId} aria-describedby={previewId}>
-          <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3">
+        <div
+          role="group"
+          aria-labelledby={dueLabelId}
+          aria-describedby={previewId}
+          className={`-mx-3 rounded-xl border p-3 transition-colors duration-300 ${
+            !dueRequired
+              ? "border-transparent"
+              : dueReady
+                ? "border-success/30 bg-success-soft/40"
+                : missingTick > 0
+                  ? "border-danger/40 bg-danger-soft/50"
+                  : "border-amber/40 bg-amber/5"
+          }`}
+        >
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <span id={dueLabelId} className="text-sm font-medium text-fg">
               Next follow-up
+              {dueRequired && (
+                <span aria-hidden="true" className="text-danger">
+                  {" "}
+                  *
+                </span>
+              )}
             </span>
-            <span className="text-xs text-ink-soft">Optional</span>
+            {!dueRequired ? (
+              <span className="text-xs text-ink-soft">Optional</span>
+            ) : dueReady ? (
+              <span
+                key="ready"
+                className="inline-flex animate-pop-in items-center gap-1 rounded-full bg-success-soft px-2.5 py-0.5 text-xs font-semibold text-success"
+              >
+                <Check size={12} strokeWidth={2.75} aria-hidden="true" />
+                Date set
+              </span>
+            ) : (
+              <span
+                key="needed"
+                className="inline-flex items-center gap-1 rounded-full bg-amber/15 px-2.5 py-0.5 text-xs font-semibold text-amber-dark"
+              >
+                <CalendarClock size={12} aria-hidden="true" />
+                Required
+              </span>
+            )}
           </div>
 
           <div role="group" aria-label="Quick follow-up dates" className="mb-2.5 flex flex-wrap gap-2">
@@ -297,9 +345,30 @@ function StatusChangeForm({ target, isSaving, onSubmit, onCancel }: StatusChange
 
           <div id={previewId} aria-live="polite" aria-atomic="true" className="mt-2 min-h-5 text-sm">
             {!due ? (
-              <p key="none" className="animate-fade-in-up text-ink-soft">
-                No date set. The default follow-up rule applies.
-              </p>
+              dueRequired ? (
+                missingTick > 0 ? (
+                  <p
+                    key={`missing-${missingTick}`}
+                    role="alert"
+                    className="flex animate-shake items-start gap-1.5 text-danger"
+                  >
+                    <AlertCircle size={15} aria-hidden="true" className="mt-0.5 shrink-0" />
+                    <span>
+                      A follow-up date is required for <span className="font-semibold">{status}</span>. Pick a quick
+                      date or set your own.
+                    </span>
+                  </p>
+                ) : (
+                  <p key="needed" className="flex animate-fade-in-up items-start gap-1.5 text-ink-soft">
+                    <CalendarClock size={15} aria-hidden="true" className="mt-0.5 shrink-0" />
+                    Choose when this lead should be followed up next.
+                  </p>
+                )
+              ) : (
+                <p key="none" className="animate-fade-in-up text-ink-soft">
+                  No date set. The default follow-up rule applies.
+                </p>
+              )
             ) : isPastError ? (
               <p
                 key={`past-${pastTick}`}
