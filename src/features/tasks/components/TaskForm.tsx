@@ -11,7 +11,7 @@ import OwnerPicker from "@/shared/components/OwnerPicker";
 import { emptyRelatedTo, type RelatedToValue } from "@/shared/components/RelatedToPicker";
 import ActivityRelatedPicker from "@/shared/components/ActivityRelatedPicker";
 import Spinner from "@/shared/components/Spinner";
-import { ListChecks } from "lucide-react";
+import { ListChecks, ShieldCheck } from "lucide-react";
 import { inputClass, Field, ModalFormHeader } from "@/shared/components/FormLayout";
 import DateInput from "@/shared/components/DateInput";
 import Time12hPicker from "@/shared/components/Time12hPicker";
@@ -134,6 +134,8 @@ export default function TaskForm({
   const [restricted] = useState(() => isRelationshipManager(authService.getSessionUser()));
   const [error, setError, errorRef] = useFormError();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // A verified task is closed and locked; the server would reject any edit anyway.
+  const locked = mode === "edit" && initialTask?.verification_status === "Verified";
 
   useEffect(() => {
     userService
@@ -166,6 +168,7 @@ export default function TaskForm({
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    if (locked) return;
     if (isUnchanged()) return;
     if (!form.subject.trim()) {
       setError("Subject is required.");
@@ -232,6 +235,12 @@ export default function TaskForm({
       />
 
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+        {locked && (
+          <div role="status" className="mb-4 flex items-center gap-2 rounded-lg bg-success-soft px-3.5 py-2 text-sm font-medium text-success">
+            <ShieldCheck size={16} aria-hidden="true" className="shrink-0" />
+            This task is verified and locked.
+          </div>
+        )}
         {warning && <FormWarning message={warning} className="mb-4" />}
         {error && (
           <p ref={errorRef as React.RefObject<HTMLParagraphElement>} className="mb-4 animate-shake rounded-lg border border-danger/30 bg-danger-soft px-3.5 py-3 text-sm text-danger">
@@ -239,10 +248,11 @@ export default function TaskForm({
           </p>
         )}
 
+        <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0">
         <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
           <Field label="Subject" required fullWidth>
             <input
-              autoFocus
+              autoFocus={!locked}
               value={form.subject}
               onChange={(e) => update("subject", e.target.value)}
               className={inputClass}
@@ -357,6 +367,7 @@ export default function TaskForm({
             />
           </Field>
         </div>
+        </fieldset>
       </div>
 
       <div className="flex shrink-0 justify-end gap-3 border-t border-line px-5 py-3">
@@ -369,7 +380,7 @@ export default function TaskForm({
         </button>
         <button
           type="submit"
-          disabled={isSubmitting}
+          disabled={isSubmitting || locked}
           className="flex items-center gap-2 rounded-lg bg-ink shadow-sm px-4 py-2 text-sm font-semibold text-white transition hover:bg-ink-2 active:scale-[0.98] disabled:opacity-60"
         >
           {isSubmitting && <Spinner size="sm" className="border-white/30 border-t-white" />}

@@ -5,13 +5,18 @@ import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 interface RecordActionsMenuProps {
-  onEdit: () => void;
-  onDelete: () => void;
+  /** Omit to hide the Edit item (e.g. a locked record). */
+  onEdit?: () => void;
+  /** Omit to hide the Delete item. */
+  onDelete?: () => void;
   onSelect?: () => void;
   onConvert?: () => void;
   /** Adds a "Send Mail" item (opens a draft to the record). */
   onSendMail?: () => void;
   sendMailDisabled?: boolean;
+  /** Adds a "Reopen" item (e.g. a verified task). */
+  onReopen?: () => void;
+  reopenLabel?: string;
   recordId?: string;
   deleteLabel?: string;
   disabled?: boolean;
@@ -24,6 +29,8 @@ export default function RecordActionsMenu({
   onConvert,
   onSendMail,
   sendMailDisabled = false,
+  onReopen,
+  reopenLabel = "Reopen",
   recordId,
   deleteLabel = "Delete",
   disabled = false,
@@ -35,23 +42,23 @@ export default function RecordActionsMenu({
 
   const positionFromRect = useCallback((rect: DOMRect) => {
     const menuWidth = 144;
-    const menuItems = 2 + (onSelect ? 1 : 0) + (onConvert ? 1 : 0) + (onSendMail ? 1 : 0);
+    const menuItems = Math.max(1, (onEdit ? 1 : 0) + (onDelete ? 1 : 0) + (onSelect ? 1 : 0) + (onConvert ? 1 : 0) + (onSendMail ? 1 : 0) + (onReopen ? 1 : 0));
     const menuHeight = menuItems * 36 + 8;
     const left = Math.min(Math.max(8, rect.left), window.innerWidth - menuWidth - 8);
     const top = rect.bottom + menuHeight <= window.innerHeight
       ? rect.bottom + 4
       : rect.top - menuHeight - 4;
     setPosition({ top: Math.max(8, top), left });
-  }, [onSelect, onConvert, onSendMail]);
+  }, [onEdit, onDelete, onSelect, onConvert, onSendMail, onReopen]);
 
   const positionFromPoint = useCallback((x: number, y: number) => {
     const menuWidth = 144;
-    const menuItems = 2 + (onSelect ? 1 : 0) + (onConvert ? 1 : 0) + (onSendMail ? 1 : 0);
+    const menuItems = Math.max(1, (onEdit ? 1 : 0) + (onDelete ? 1 : 0) + (onSelect ? 1 : 0) + (onConvert ? 1 : 0) + (onSendMail ? 1 : 0) + (onReopen ? 1 : 0));
     const menuHeight = menuItems * 36 + 8;
     const left = Math.min(Math.max(8, x), window.innerWidth - menuWidth - 8);
     const top = y + menuHeight <= window.innerHeight ? y + 4 : y - menuHeight - 4;
     setPosition({ top: Math.max(8, top), left });
-  }, [onSelect, onConvert, onSendMail]);
+  }, [onEdit, onDelete, onSelect, onConvert, onSendMail, onReopen]);
 
   useEffect(() => {
     if (!open) return;
@@ -167,29 +174,47 @@ export default function RecordActionsMenu({
                   Send Mail
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => {
-                  setOpen(false);
-                  setOpenedFromContext(false);
-                  onEdit();
-                }}
-                className="block w-full px-3 py-2 text-left text-sm text-fg hover:bg-paper"
-              >
-                Edit
-              </button>
-              <button
-                type="button"
-                disabled={disabled}
-                onClick={() => {
-                  setOpen(false);
-                  setOpenedFromContext(false);
-                  onDelete();
-                }}
-                className="block w-full px-3 py-2 text-left text-sm text-danger hover:bg-danger-soft disabled:opacity-50"
-              >
-                {deleteLabel}
-              </button>
+              {onReopen && (
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => {
+                    setOpen(false);
+                    setOpenedFromContext(false);
+                    onReopen();
+                  }}
+                  className="block w-full px-3 py-2 text-left text-sm text-fg hover:bg-paper disabled:opacity-50"
+                >
+                  {reopenLabel}
+                </button>
+              )}
+              {onEdit && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    setOpenedFromContext(false);
+                    onEdit();
+                  }}
+                  className="block w-full px-3 py-2 text-left text-sm text-fg hover:bg-paper"
+                >
+                  Edit
+                </button>
+              )}
+              {onDelete && (
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => {
+                    setOpen(false);
+                    setOpenedFromContext(false);
+                    onDelete();
+                  }}
+                  className="block w-full px-3 py-2 text-left text-sm text-danger hover:bg-danger-soft disabled:opacity-50"
+                >
+                  {deleteLabel}
+                </button>
+              )}
             </div>,
             document.body
           )

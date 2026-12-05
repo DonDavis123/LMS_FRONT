@@ -15,6 +15,19 @@ export const TASK_STATUSES = [
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 export const DEFAULT_TASK_STATUS: TaskStatus = "Not Started";
 
+/** Every status except `Completed` — what the "Open" tab lists and the Reopen dialog offers. */
+export type OpenTaskStatus = Exclude<TaskStatus, "Completed">;
+export const OPEN_TASK_STATUSES: readonly OpenTaskStatus[] = TASK_STATUSES.filter(
+  (status): status is OpenTaskStatus => status !== "Completed"
+);
+
+/**
+ * Admin verification of a finished task. Only values a filter can positively
+ * pick are listed here; the API also reports `"Not Completed"` for open tasks.
+ */
+export const TASK_VERIFICATION_STATUSES = ["Pending", "Verified"] as const;
+export type TaskVerificationStatus = "Not Completed" | (typeof TASK_VERIFICATION_STATUSES)[number];
+
 /**
  * Shape returned by GET /tasks/ and GET /tasks/{id}/. Follows the same
  * flat `<relation>_id` / `<relation>_name` convention as Contact/Account
@@ -41,6 +54,22 @@ export interface Task {
   account_name?: string | null;
   created_at?: string;
   updated_at?: string;
+  /** Set when the task is moved to Completed. */
+  completed_at?: string | null; // ISO datetime
+  completed_by_id?: string | null;
+  completed_by_name?: string | null;
+  /** Set when an admin verifies (closes and locks) a completed task. */
+  verified_at?: string | null; // ISO datetime
+  verified_by_id?: string | null;
+  verified_by_name?: string | null;
+  verification_note?: string | null;
+  verification_status?: TaskVerificationStatus;
+}
+
+/** Response of `POST /tasks/bulk-verify/`. */
+export interface BulkVerifyResult {
+  verified: string[];
+  skipped: { id: string; reason: string }[];
 }
 
 /**

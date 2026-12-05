@@ -1,6 +1,6 @@
 "use client";
 
-import { Mail, Trash2, X } from "lucide-react";
+import { Mail, ShieldCheck, Trash2, X } from "lucide-react";
 
 interface SelectAllMatchingOffer {
   /** How many records match the list's search and filters. */
@@ -19,6 +19,9 @@ interface BulkDeleteBarProps {
   deleting?: boolean;
   /** Adds a "Send Mail" button for the selection. */
   onSendMail?: () => void;
+  /** Adds a "Verify" button for the selection (tasks, admins only). */
+  onVerify?: () => void;
+  verifying?: boolean;
   /**
    * Gmail-style "select all N matching" offer. While it is active the selection
    * is not a list of ticked rows, so Delete is hidden: it only ever applies to
@@ -33,6 +36,8 @@ export default function BulkDeleteBar({
   onClear,
   deleting = false,
   onSendMail,
+  onVerify,
+  verifying = false,
   selectAllMatching,
 }: BulkDeleteBarProps) {
   if (!count) return null;
@@ -56,7 +61,7 @@ export default function BulkDeleteBar({
         )}
       </div>
       <div className="flex items-center gap-2">
-        <button type="button" onClick={onClear} disabled={deleting} className="inline-flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-sm hover:bg-surface disabled:opacity-50">
+        <button type="button" onClick={onClear} disabled={deleting || verifying} className="inline-flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-sm hover:bg-surface disabled:opacity-50">
           <X size={14} /> Clear
         </button>
         {onSendMail && (
@@ -64,8 +69,13 @@ export default function BulkDeleteBar({
             <Mail size={14} /> Send Mail
           </button>
         )}
+        {onVerify && (
+          <button type="button" onClick={onVerify} disabled={deleting || verifying} className="inline-flex items-center gap-1.5 rounded-md bg-success px-3 py-1.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
+            <ShieldCheck size={14} /> {verifying ? "Verifying…" : "Verify"}
+          </button>
+        )}
         {!allMatchingActive && (
-          <button type="button" onClick={onDelete} disabled={deleting} className="inline-flex items-center gap-1.5 rounded-md bg-danger px-3 py-1.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
+          <button type="button" onClick={onDelete} disabled={deleting || verifying} className="inline-flex items-center gap-1.5 rounded-md bg-danger px-3 py-1.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
             <Trash2 size={14} /> {deleting ? "Deleting…" : "Delete"}
           </button>
         )}

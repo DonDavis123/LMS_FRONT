@@ -1,63 +1,39 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { CheckCheck, ListTodo } from "lucide-react";
 import TaskList from "@/features/tasks/components/TaskList";
 import TaskForm from "@/features/tasks/components/TaskForm";
 import Modal from "@/shared/components/Modal";
+import SegmentedControl, { type SegmentOption } from "@/shared/components/SegmentedControl";
+import { CreateButtonLabel, createButtonClass } from "@/shared/components/FormLayout";
+import { useCountUp } from "@/shared/hooks/useCountUp";
 import { TaskService } from "@/features/tasks/services/TaskService";
+import { useTaskView } from "@/features/tasks/hooks/useTaskView";
 import type { CreateTaskPayload, Task } from "@/features/tasks/types/task.types";
-import { usePersistedListFilters } from "@/features/savedFilters/hooks/usePersistedListFilters";
-import type { PaginationMeta } from "@/shared/types/pagination";
-import type { SortState } from "@/shared/types/sort";
+import type { TaskView } from "@/features/tasks/utils/taskView";
+import { isAdmin } from "@/features/auth/types/auth.types";
+import { authStorage } from "@/infrastructure/auth/tokenStorage";
 
 type ModalState = { mode: "create" | "edit"; task?: Task } | null;
 
-const DEFAULT_PAGE_SIZE = 10;
-const EMPTY_PAGINATION: PaginationMeta = {
-  page: 1,
-  page_size: DEFAULT_PAGE_SIZE,
-  total: 0,
-  total_pages: 0,
-};
-
 export default function TasksPage() {
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const { filters, setFilters } = usePersistedListFilters("tasks");
-  const [sort, setSort] = useState<SortState | null>(null);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
-  const [pagination, setPagination] = useState<PaginationMeta>(EMPTY_PAGINATION);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [refreshKey, setRefreshKey] = useState(0);
+  const router = useRouter();
+  const [view, setView] = useState<TaskView>("open");
+  // Bumped when a change made in one tab means the other one must reload.
+  const [openRefresh, setOpenRefresh] = useState(0);
+  const [completedRefresh, setCompletedRefresh] = useState(0);
+  const open = useTaskView("open", openRefresh);
+  const completed = useTaskView("completed", completedRefresh);
   const [modalState, setModalState] = useState<ModalState>(null);
   const [toast, setToast] = useState<string | null>(null);
+  // Read once on mount so server and client markup match.
+  const [isAdminUser, setIsAdminUser] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
-    setIsLoading(true);
-    setError(null);
-
-    TaskService.getTasksPage({ page, page_size: pageSize, filters, sort })
-      .then((data) => {
-        if (cancelled) return;
-        setTasks(data.results);
-        setPagination(data.pagination);
-        if (data.pagination.total_pages > 0 && page > data.pagination.total_pages) {
-          setPage(data.pagination.total_pages);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setError("Couldn't load tasks.");
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [page, pageSize, filters, sort, refreshKey]);
+    setIsAdminUser(isAdmin(authStorage.getUser()));
+  }, []);
 
   useEffect(() => {
     if (!toast) return;
@@ -65,56 +41,137 @@ export default function TasksPage() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  function refreshBoth() {
+    setOpenRefresh((value) => value + 1);
+    setCompletedRefresh((value) => value + 1);
+  }
+
+  function mergeRow(setRows: typeof open.setRows, updated: Task) {
+    // PATCH returns the bare task without owner / lead names, so merge instead of replacing.
+    setRows((prev) => prev.map((task) => (task.id === updated.id ? { ...task, ...updated } : task)));
+  }
+
   async function handleSubmit(payload: CreateTaskPayload) {
     if (modalState?.mode === "edit" && modalState.task) {
-      const updated = await TaskService.updateTask(modalState.task.id, payload);
-      setTasks((prev) => prev.map((task) => (task.id === updated.id ? updated : task)));
+      await TaskService.updateTask(modalState.task.id, payload);
       setToast("Task updated successfully");
     } else {
       await TaskService.createTask(payload);
-      setRefreshKey((value) => value + 1);
       setToast("Task created successfully");
     }
+    // The status may have changed, so the task can belong to the other tab now.
+    refreshBoth();
     setModalState(null);
   }
 
   function handleTaskDeleted(_id: string, message: string) {
-    setRefreshKey((value) => value + 1);
+    refreshBoth();
     setToast(message);
   }
 
+  const shownOpen = useCountUp(open.pagination.total);
+  const shownCompleted = useCountUp(completed.pagination.total);
+  const viewOptions: SegmentOption<TaskView>[] = [
+    {
+      value: "open",
+      label: (
+        <span className="inline-flex items-center gap-1.5">
+          <ListTodo size={14} aria-hidden="true" />
+          Open
+        </span>
+      ),
+      // With a search or filter the total no longer means "all open", so no badge then.
+      badge: open.hasQuery || (open.isLoading && open.pagination.total === 0) ? undefined : shownOpen,
+    },
+    {
+      value: "completed",
+      label: (
+        <span className="inline-flex items-center gap-1.5">
+          <CheckCheck size={14} aria-hidden="true" />
+          Completed
+        </span>
+      ),
+      // Verified tasks are hidden by default, so the unfiltered total is the
+      // number awaiting verification: a soft ping for admins while it is above zero.
+      badge: completed.hasQuery || (completed.isLoading && completed.pagination.total === 0) ? undefined : shownCompleted,
+      badgeTone: isAdminUser && completed.pagination.total > 0 ? "danger" : "neutral",
+    },
+  ];
+
   return (
     <>
-      <TaskList
-        tasks={tasks}
-        isLoading={isLoading}
-        error={error}
-        filters={filters}
-        onFiltersChange={(next) => {
-          setFilters(next);
-          setPage(1);
-        }}
-        sort={sort}
-        onSortChange={(next) => {
-          setSort(next);
-          setPage(1);
-        }}
-        pageSize={pageSize}
-        pagination={pagination}
-        onPageChange={setPage}
-        onPageSizeChange={(next) => {
-          setPageSize(next);
-          setPage(1);
-        }}
-        onCreateClick={() => setModalState({ mode: "create" })}
-        onEditClick={(task) => setModalState({ mode: "edit", task })}
-        onOpenClick={(task) => (window.location.href = `/dashboard/tasks/${task.id}`)}
-        onTaskDeleted={handleTaskDeleted}
-        onTaskUpdated={(updated) => {
-          setTasks((prev) => prev.map((task) => (task.id === updated.id ? updated : task)));
-          setToast("Task status updated successfully");
-        }}
-      />
+      <div className="lp-card lp-list-page">
+        <div className="lp-list-head flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-surface px-3 py-2.5 sm:px-4">
+          <div className="lp-head-title order-1 min-w-0">
+            <h1 className="font-serif text-lg leading-tight text-fg">Tasks</h1>
+            <p className="text-xs text-ink-soft">
+              {view === "open" ? "Tasks still to do" : "Finished tasks, waiting for verification"}
+            </p>
+          </div>
+          <div className="lp-head-tools order-3 flex w-full min-w-0 items-center sm:order-2 sm:w-auto sm:flex-1 sm:px-2">
+            <div className="max-w-full overflow-x-auto">
+              <SegmentedControl options={viewOptions} value={view} onChange={setView} label="Tasks view" mode="toggle" size="sm" />
+            </div>
+          </div>
+          <div className="lp-head-actions order-2 ml-auto flex gap-2 sm:order-3">
+            <button type="button" onClick={() => setModalState({ mode: "create" })} className={createButtonClass}>
+              <CreateButtonLabel>Create Task</CreateButtonLabel>
+            </button>
+          </div>
+        </div>
+
+        {/* Both views stay mounted so the tab counts stay current; only the active one is shown. */}
+        <div className={view === "open" ? "flex min-h-0 flex-1 flex-col animate-tab-panel" : "hidden"}>
+          <TaskList
+            variant="open"
+            {...open.listProps}
+            onCreateClick={() => setModalState({ mode: "create" })}
+            onEditClick={(task) => setModalState({ mode: "edit", task })}
+            onOpenClick={(task) => router.push(`/dashboard/tasks/${task.id}`)}
+            onTaskDeleted={handleTaskDeleted}
+            onTaskUpdated={(updated) => {
+              if (updated.status === "Completed") {
+                // The task leaves Open and lands in Completed, awaiting verification.
+                refreshBoth();
+                setToast("Task completed — moved to Completed");
+              } else {
+                mergeRow(open.setRows, updated);
+                setToast("Task status updated successfully");
+              }
+            }}
+          />
+        </div>
+
+        <div className={view === "completed" ? "flex min-h-0 flex-1 flex-col animate-tab-panel" : "hidden"}>
+          <TaskList
+            variant="completed"
+            {...completed.listProps}
+            onCreateClick={() => setModalState({ mode: "create" })}
+            onEditClick={(task) => setModalState({ mode: "edit", task })}
+            onOpenClick={(task) => router.push(`/dashboard/tasks/${task.id}`)}
+            onTaskDeleted={handleTaskDeleted}
+            onTaskUpdated={(updated) => {
+              if (updated.status !== "Completed") {
+                // An unverified task moved back to an open status.
+                refreshBoth();
+                setToast("Task moved back to Open");
+              } else {
+                mergeRow(completed.setRows, updated);
+                setToast("Task status updated successfully");
+              }
+            }}
+            onTasksVerified={(_ids, message) => {
+              // Verified rows leave the list (unless the Verified filter is on) and the badge counts down.
+              setCompletedRefresh((value) => value + 1);
+              setToast(message);
+            }}
+            onTaskReopened={() => {
+              refreshBoth();
+              setToast("Task reopened");
+            }}
+          />
+        </div>
+      </div>
 
       <Modal isOpen={modalState !== null} onClose={() => setModalState(null)}>
         {modalState && (
