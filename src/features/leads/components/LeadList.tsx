@@ -147,8 +147,6 @@ export default function LeadList({
       { field: "industry", label: "Industry", type: "choice", choices: toChoices(picklists.industry) },
       { field: "owner", label: "Lead Owner", type: "uuid", choices: owners.map((o) => ({ value: o.id, label: o.name })) },
       { field: "annual_revenue", label: "Annual Revenue", type: "number" },
-      { field: NEEDS_ACTION_FIELD, label: "Needs follow-up", type: "boolean" },
-      { field: NO_ACTION_FIELD, label: "No tasks or calls", type: "boolean" },
     ],
     [owners, picklists]
   );
@@ -160,6 +158,15 @@ export default function LeadList({
   const needsOn = hasFlag(filters, NEEDS_ACTION_FIELD);
   const noneOn = hasFlag(filters, NO_ACTION_FIELD);
   const quickView: QuickView = needsOn && !noneOn ? "needs-action" : noneOn && !needsOn ? "no-activity" : "all";
+
+  // The two quick-view flags are shown by the segmented buttons, so the FilterBar
+  // neither lists them as chips nor offers them in "Add filter"; they are kept
+  // in `filters` and re-attached whenever the FilterBar changes something.
+  const isQuickFlag = (c: FilterCondition) => c.field === NEEDS_ACTION_FIELD || c.field === NO_ACTION_FIELD;
+  const barFilters = useMemo(() => filters.filter((c) => !isQuickFlag(c)), [filters]);
+  function handleBarChange(next: FilterCondition[]) {
+    onFiltersChange([...next, ...filters.filter(isQuickFlag)]);
+  }
 
   function handleQuickView(next: QuickView) {
     const rest = filters.filter((c) => c.field !== NEEDS_ACTION_FIELD && c.field !== NO_ACTION_FIELD);
@@ -285,8 +292,8 @@ export default function LeadList({
           <SearchBox value={search} onSearchChange={onSearchChange} placeholder="Search name, email, company or phone" ariaLabel="Search leads" />
           <FilterBar
             fields={fields}
-            filters={filters}
-            onChange={onFiltersChange}
+            filters={barFilters}
+            onChange={handleBarChange}
           />
         </div>
         <div className="lp-head-actions order-2 ml-auto flex gap-2 sm:order-3">
