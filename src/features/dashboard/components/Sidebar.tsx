@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BellRing,
   Building2,
   CalendarClock,
   Contact2,
@@ -136,7 +137,7 @@ export default function Sidebar({
         </nav>
       </div>
 
-      {(isSuperAdmin(user) || whatsApp.isEnabled) && (
+      {(isAdmin(user) || isSuperAdmin(user) || whatsApp.isEnabled) && (
         <div className="mt-4 px-3 md:mt-6">
           {!isCollapsed && (
             <p className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-ink-soft">
@@ -152,6 +153,15 @@ export default function Sidebar({
                 isActive={pathname.startsWith("/dashboard/whatsapp")}
                 isCollapsed={isCollapsed}
                 badge={whatsApp.pending}
+              />
+            )}
+            {isAdmin(user) && (
+              <SidebarLink
+                href="/dashboard/lead-alerts"
+                icon={BellRing}
+                label="Lead Alerts"
+                isActive={pathname.startsWith("/dashboard/lead-alerts")}
+                isCollapsed={isCollapsed}
               />
             )}
             {isSuperAdmin(user) && (

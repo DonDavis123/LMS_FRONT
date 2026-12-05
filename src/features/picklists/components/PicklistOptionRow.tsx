@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
-import { Check, ChevronDown, ChevronUp, GripVertical, Lock, Palette, Pencil, Trash2, X } from "lucide-react";
+import { BellOff, Check, ChevronDown, ChevronUp, GripVertical, Lock, Palette, Pencil, Trash2, X } from "lucide-react";
 import Switch from "@/shared/components/Switch";
 import Spinner from "@/shared/components/Spinner";
 import OptionColorPicker from "@/features/picklists/components/OptionColorPicker";
@@ -26,6 +26,8 @@ interface PicklistOptionRowProps {
   isDropTarget: boolean;
   /** Resolves to an error message, or `null` once the rename was saved. */
   onRename: (option: PicklistOption, value: string) => Promise<string | null>;
+  /** Only passed for Lead Status: shows the "Stops alerts" switch. */
+  onToggleStopsAlerts?: (option: PicklistOption) => void;
   onToggleActive: (option: PicklistOption) => void;
   onColorChange: (option: PicklistOption, color: string) => void;
   onDelete: (option: PicklistOption) => void;
@@ -59,6 +61,7 @@ export default function PicklistOptionRow({
   isDragging,
   isDropTarget,
   onRename,
+  onToggleStopsAlerts,
   onToggleActive,
   onColorChange,
   onDelete,
@@ -233,6 +236,12 @@ export default function PicklistOptionRow({
                   Built-in
                 </span>
               )}
+              {onToggleStopsAlerts && option.stops_inactivity_alerts && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-line bg-paper px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ink-soft">
+                  <BellOff size={10} aria-hidden="true" />
+                  Alerts off
+                </span>
+              )}
               {!option.is_active && (
                 <span className="rounded-full bg-amber/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-dark">
                   Hidden
@@ -286,6 +295,22 @@ export default function PicklistOptionRow({
                 <ChevronDown size={16} />
               </button>
             </div>
+
+            {onToggleStopsAlerts && (
+              <span
+                className="mr-1 flex items-center gap-1 text-xs font-medium text-ink-soft"
+                title="Leads with this status never trigger follow-up alerts"
+              >
+                <BellOff size={14} aria-hidden="true" />
+                <span className="hidden sm:inline">Stops alerts</span>
+                <Switch
+                  checked={option.stops_inactivity_alerts}
+                  onChange={() => onToggleStopsAlerts(option)}
+                  loading={isBusy}
+                  ariaLabel={`${option.stops_inactivity_alerts ? "Allow" : "Stop"} follow-up alerts for ${option.value}`}
+                />
+              </span>
+            )}
 
             <Switch
               checked={option.is_active}

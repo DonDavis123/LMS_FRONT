@@ -7,9 +7,11 @@ import DashboardHero from "@/features/dashboard/components/DashboardHero";
 import LeadPipelineChart from "@/features/dashboard/components/LeadPipelineChart";
 import LeadSourceDonut from "@/features/dashboard/components/LeadSourceDonut";
 import LeadsTrendChart from "@/features/dashboard/components/LeadsTrendChart";
+import NeedsActionPanel from "@/features/dashboard/components/NeedsActionPanel";
 import MyTasksPanel from "@/features/dashboard/components/MyTasksPanel";
 import RecentLeadsList from "@/features/dashboard/components/RecentLeadsList";
 import UpcomingSchedule from "@/features/dashboard/components/UpcomingSchedule";
+import { useNeedsAction } from "@/features/dashboard/hooks/useNeedsAction";
 import { useDashboardData } from "@/features/dashboard/hooks/useDashboardData";
 import type { AsyncState } from "@/features/dashboard/types/dashboard.types";
 import { isRelationshipManager } from "@/features/auth/types/auth.types";
@@ -20,6 +22,7 @@ export default function HomePage() {
   // so the stored user is available on the first client render.
   const [user] = useState(() => authStorage.getUser());
   const dashboard = useDashboardData(user?.id ?? null);
+  const needsAction = useNeedsAction();
 
   // Every widget fetches in parallel, but nothing is shown until all of them
   // have settled, so the whole dashboard (and every chart animation) appears at
@@ -97,6 +100,10 @@ export default function HomePage() {
         </div>
 
         <div className="min-w-0 lg:col-span-5">
+          <NeedsActionPanel state={needsAction.state} onRetry={needsAction.reload} />
+        </div>
+
+        <div className="min-w-0 lg:col-span-12">
           <RecentLeadsList state={recentState} onRetry={dashboard.recent.reload} />
         </div>
 

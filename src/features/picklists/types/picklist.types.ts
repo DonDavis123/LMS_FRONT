@@ -27,6 +27,8 @@ export interface PicklistOption {
   color: string;
   /** Records using this option. Only sent in the superadmin (include_inactive) view. */
   usage_count: number | null;
+  /** Lead Status only: leads with this status never trigger follow-up alerts. */
+  stops_inactivity_alerts: boolean;
 }
 
 export interface PicklistField {
@@ -46,6 +48,8 @@ export interface UpdatePicklistOptionPayload {
   is_active?: boolean;
   /** Palette key, or "" to go back to the default colour. */
   color?: string;
+  /** Lead Status only. */
+  stops_inactivity_alerts?: boolean;
 }
 
 export interface DeletePicklistOptionResult {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { AlertCircle, CheckCircle2, Info, Plus, RefreshCw } from "lucide-react";
+import { AlertCircle, BellOff, CheckCircle2, Info, Plus, RefreshCw } from "lucide-react";
 import Spinner from "@/shared/components/Spinner";
 import { Tabs } from "@/shared/components/Tabs";
 import { extractApiError } from "@/shared/utils/apiError";
@@ -269,6 +269,40 @@ export default function PicklistManager() {
     }
   }
 
+  /* ── Stops alerts (Lead Status only) ─────────────────────────────── */
+
+  async function handleToggleStopsAlerts(option: PicklistOption) {
+    const field = activeField;
+    const next = !option.stops_inactivity_alerts;
+    setBusy(option.id, true);
+    // Optimistic: flip right away, roll back if the save fails.
+    patchField(field, (list) =>
+      list.map((item) => (item.id === option.id ? { ...item, stops_inactivity_alerts: next } : item)),
+    );
+    try {
+      const updated = await PicklistService.updateOption(option.id, { stops_inactivity_alerts: next });
+      patchField(field, (list) =>
+        list.map((item) => (item.id === option.id ? { ...item, ...updated, usage_count: item.usage_count } : item)),
+      );
+      invalidatePicklists(activeModule);
+      showToast(
+        "success",
+        updated.stops_inactivity_alerts
+          ? `Leads with “${updated.value}” no longer trigger alerts`
+          : `Leads with “${updated.value}” can trigger alerts again`,
+      );
+    } catch (error) {
+      patchField(field, (list) =>
+        list.map((item) =>
+          item.id === option.id ? { ...item, stops_inactivity_alerts: option.stops_inactivity_alerts } : item,
+        ),
+      );
+      showToast("error", extractApiError(error, "Couldn't update this option. Try again."));
+    } finally {
+      setBusy(option.id, false);
+    }
+  }
+
   /* ── Delete ──────────────────────────────────────────────────────── */
 
   function requestDelete(option: PicklistOption) {
@@ -433,6 +467,12 @@ export default function PicklistManager() {
                 )}
               </div>
               <p className="mt-0.5 text-sm text-ink-soft">{meta.description}</p>
+              {activeModule === "leads" && activeField === "lead_status" && (
+                <p className="mt-1 flex items-start gap-1.5 text-xs text-ink-soft">
+                  <BellOff size={13} className="mt-px shrink-0" aria-hidden="true" />
+                  <span>Turn on “Stops alerts” for statuses that end a lead&apos;s follow-up, such as Closed or Lost.</span>
+                </p>
+              )}
 
               {/* Add */}
               {!isLoading && !loadError && (
@@ -517,6 +557,11 @@ export default function PicklistManager() {
                       isDragging={dragId === option.id}
                       isDropTarget={dragId !== null && overId === option.id && dragId !== option.id}
                       onRename={handleRename}
+                      onToggleStopsAlerts={
+                        activeModule === "leads" && activeField === "lead_status" && !option.is_system
+                          ? handleToggleStopsAlerts
+                          : undefined
+                      }
                       onToggleActive={handleToggleActive}
                       onColorChange={handleColorChange}
                       onDelete={requestDelete}
