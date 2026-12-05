@@ -520,7 +520,8 @@ export default function PicklistManager() {
                     <CalendarClock size={13} className="mt-px shrink-0" aria-hidden="true" />
                     <span>
                       Turn on “Due date” for statuses that must always come with a next follow-up date. Your team can&apos;t
-                      move a lead into them without choosing one.
+                      move a lead into them without choosing one. Leads created or imported with such a status get a
+                      default date 3 days ahead.
                     </span>
                   </p>
                 </div>
