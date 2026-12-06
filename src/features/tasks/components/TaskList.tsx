@@ -375,6 +375,8 @@ export default function TaskList({
                   <SortableHeader label="Subject" field="subject" sort={sort} onSortChange={onSortChange} />
                   {isCompleted ? (
                     <>
+                      {/* Verification sits next to the subject so Verify is visible without scrolling sideways. */}
+                      <SortableHeader label="Verification" field="verified_at" sort={sort} onSortChange={onSortChange} />
                       <SortableHeader label="Completed On" field="completed_at" sort={sort} onSortChange={onSortChange} />
                       <SortableHeader label="Completed By" field="completed_by" sort={sort} onSortChange={onSortChange} />
                       <SortableHeader label="Due" field="due_date" sort={sort} onSortChange={onSortChange} />
@@ -383,7 +385,6 @@ export default function TaskList({
                       <SortableHeader label="Related To" field="related_to" sort={sort} onSortChange={onSortChange} />
                       <SortableHeader label="Owner" field="owner" sort={sort} onSortChange={onSortChange} />
                       <SortableHeader label="Assigned To" field="assigned_to" sort={sort} onSortChange={onSortChange} />
-                      <SortableHeader label="Verification" field="verified_at" sort={sort} onSortChange={onSortChange} />
                     </>
                   ) : (
                     <>
@@ -493,6 +494,25 @@ export default function TaskList({
                       {isCompleted ? (
                         <>
                           <td className="whitespace-nowrap px-4 py-3">
+                            <div className="flex items-center gap-2">
+                              <TaskVerificationBadge task={task} />
+                              {pending && isAdminUser && (
+                                <button
+                                  type="button"
+                                  aria-label={`Verify ${task.subject}`}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    setVerifyTargets({ ids: [task.id], subject: task.subject, skippedLocked: 0, bulk: false });
+                                  }}
+                                  className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-success-soft px-3 text-xs font-semibold text-success outline-none transition hover:bg-success hover:text-white focus-visible:ring-2 focus-visible:ring-success/40 active:scale-[0.97]"
+                                >
+                                  <CheckCircle2 size={13} aria-hidden="true" />
+                                  Verify
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3">
                             {task.completed_at ? (
                               <>
                                 <p className="text-fg">{formatRelativeTime(task.completed_at)}</p>
@@ -521,25 +541,6 @@ export default function TaskList({
                           <td className="px-4 py-3 text-ink-soft">{relatedLabel(task)}</td>
                           <td className="px-4 py-3 text-ink-soft">{task.owner_name ?? "Unassigned"}</td>
                           <td className="px-4 py-3 text-ink-soft">{task.assigned_to_name ?? "—"}</td>
-                          <td className="px-4 py-3">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <TaskVerificationBadge task={task} />
-                              {pending && isAdminUser && (
-                                <button
-                                  type="button"
-                                  aria-label={`Verify ${task.subject}`}
-                                  onClick={(event) => {
-                                    event.stopPropagation();
-                                    setVerifyTargets({ ids: [task.id], subject: task.subject, skippedLocked: 0, bulk: false });
-                                  }}
-                                  className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-success-soft px-3 text-xs font-semibold text-success outline-none transition hover:bg-success hover:text-white focus-visible:ring-2 focus-visible:ring-success/40 active:scale-[0.97]"
-                                >
-                                  <CheckCircle2 size={13} aria-hidden="true" />
-                                  Verify
-                                </button>
-                              )}
-                            </div>
-                          </td>
                         </>
                       ) : (
                         <>
