@@ -11,7 +11,9 @@ import Spinner from "@/shared/components/Spinner";
 import { Tabs, type TabItem } from "@/shared/components/Tabs";
 import type { PaginationMeta } from "@/shared/types/pagination";
 import { splitPhone } from "@/shared/utils/countryCodes";
-import { EMPTY_DATE_RANGE, hasDateRange, type DateRange } from "@/shared/utils/dateRangeFilter";
+import { hasDateRange, type DateRange } from "@/shared/utils/dateRangeFilter";
+import { usePersistedListFilters } from "@/features/savedFilters/hooks/usePersistedListFilters";
+import { usePersistedState } from "@/features/savedFilters/hooks/usePersistedState";
 import { extractApiError } from "@/shared/utils/apiError";
 import { WhatsAppService } from "@/features/whatsapp/services/WhatsAppService";
 import type {
@@ -55,6 +57,35 @@ const TAB_ORDER: { value: InboxState; label: string }[] = [
   { value: "client", label: "Clients" },
 ];
 
+/**
+ * What is remembered for the inbox besides the search and the dates: the tab
+ * you were on and the keyword. One set for all five tabs, so a filter applied
+ * on Pending is still applied when you switch to Approved, and everything is
+ * restored after a reload / restart (saved per user on the server).
+ */
+interface InboxView {
+  state: InboxState;
+  keyword: string;
+}
+
+const DEFAULT_VIEW: InboxView = { state: "pending", keyword: "" };
+const KEYWORD_MAX_LENGTH = 100;
+
+function restoreView(saved: unknown): InboxView | null {
+  if (!saved || typeof saved !== "object") return null;
+  const data = saved as Record<string, unknown>;
+  const state = TAB_ORDER.find((tab) => tab.value === data.state)?.value ?? DEFAULT_VIEW.state;
+  const keyword = typeof data.keyword === "string" ? data.keyword.trim().slice(0, KEYWORD_MAX_LENGTH) : "";
+  return { state, keyword };
+}
+
+function serializeView(view: InboxView): unknown {
+  const out: Record<string, unknown> = {};
+  if (view.state !== DEFAULT_VIEW.state) out.state = view.state;
+  if (view.keyword) out.keyword = view.keyword;
+  return out;
+}
+
 const EMPTY_TEXT: Record<InboxState, string> = {
   pending: "No chats are waiting for review.",
   approved: "No approved chats yet.",
@@ -83,13 +114,16 @@ export default function WhatsAppInbox() {
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [connectionReloadKey, setConnectionReloadKey] = useState(0);
 
-  const [state, setState] = useState<InboxState>("pending");
   const tabsRef = useRef<HTMLDivElement>(null);
-  const [search, setSearch] = useState("");
-  // Off by default: every chat shows until a date or quick range is chosen.
-  const [dateRange, setDateRange] = useState<DateRange>(EMPTY_DATE_RANGE);
-  const [keyword, setKeyword] = useState("");
+  // Search and dates are off by default (every chat shows). Search, dates, keyword
+  // and the active tab are remembered across tabs, reloads and restarts.
+  const { search, dateRange, setSearch, setDateRange } = usePersistedListFilters("whatsapp");
+  const [view, setView] = usePersistedState<InboxView>("whatsapp-view", DEFAULT_VIEW, restoreView, serializeView);
+  const { state, keyword } = view;
   const [keywordOptions, setKeywordOptions] = useState<InboxKeyword[]>([]);
+  // Set once the keyword options have been fetched (or failed), so a saved
+  // keyword is only judged against the real list.
+  const [keywordsLoaded, setKeywordsLoaded] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
 
@@ -159,15 +193,29 @@ export default function WhatsAppInbox() {
     let cancelled = false;
     WhatsAppService.getInboxKeywords()
       .then((options) => {
-        if (!cancelled) setKeywordOptions(options);
+        if (cancelled) return;
+        setKeywordOptions(options);
+        setKeywordsLoaded(true);
       })
       .catch(() => {
-        if (!cancelled) setKeywordOptions([]);
+        if (cancelled) return;
+        setKeywordOptions([]);
+        setKeywordsLoaded(true);
       });
     return () => {
       cancelled = true;
     };
   }, [isEnabled]);
+
+  // A saved keyword that no longer exists (or whose filter is hidden because the
+  // keyword service is down) would filter the inbox invisibly: drop it.
+  useEffect(() => {
+    if (!keywordsLoaded || !keyword) return;
+    const lower = keyword.toLowerCase();
+    if (!keywordOptions.some((option) => option.keyword.toLowerCase() === lower)) {
+      setView((prev) => ({ ...prev, keyword: "" }));
+    }
+  }, [keywordsLoaded, keywordOptions, keyword, setView]);
 
   useEffect(() => {
     if (!isEnabled) return;
@@ -213,17 +261,17 @@ export default function WhatsAppInbox() {
   const handleSearchChange = useCallback((next: string) => {
     setSearch(next);
     setPage(1);
-  }, []);
+  }, [setSearch]);
 
   const handleKeywordChange = useCallback((next: string) => {
-    setKeyword(next);
+    setView((prev) => ({ ...prev, keyword: next }));
     setPage(1);
-  }, []);
+  }, [setView]);
 
   const handleDateRangeChange = useCallback((next: DateRange) => {
     setDateRange(next);
     setPage(1);
-  }, []);
+  }, [setDateRange]);
 
   /** After any change: refresh the list, the counts and the sidebar badge. */
   const afterAction = useCallback(() => {
@@ -351,7 +399,7 @@ export default function WhatsAppInbox() {
             tabs={tabs}
             active={state}
             onChange={(next) => {
-              setState(next);
+              setView((prev) => ({ ...prev, state: next }));
               setPage(1);
             }}
           />
