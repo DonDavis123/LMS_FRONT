@@ -151,6 +151,15 @@ export interface InboxQuery {
   date_from?: string;
   date_to?: string;
   possible_duplicate?: boolean;
+  /** A keyword from GET /whatsapp/inbox/keywords/. */
+  keyword?: string;
+}
+
+/** One option of the keyword filter. */
+export interface InboxKeyword {
+  keyword: string;
+  conversations: number;
+  last_matched_at: string | null;
 }
 
 export interface ApproveChatPayload {
@@ -182,6 +191,7 @@ export interface BulkFilters {
   date_from?: string;
   date_to?: string;
   possible_duplicate?: boolean;
+  keyword?: string;
 }
 
 /** Either explicit ids, or "every pending chat matching the filters" minus the excluded ones. */

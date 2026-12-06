@@ -116,7 +116,7 @@ export function useInboxSelection({
       : selectedIds.size
     : 0;
 
-  const { search, date_from, date_to, possible_duplicate } = filters;
+  const { search, date_from, date_to, possible_duplicate, keyword } = filters;
 
   const buildSelection = useCallback(
     (action: BulkAction): BulkSelection => {
@@ -127,6 +127,7 @@ export function useInboxSelection({
       if (date_from) matching.date_from = date_from;
       if (date_to) matching.date_to = date_to;
       if (possible_duplicate) matching.possible_duplicate = true;
+      if (keyword) matching.keyword = keyword;
       return {
         action,
         select_all_matching: true,
@@ -134,7 +135,7 @@ export function useInboxSelection({
         excluded_ids: Array.from(excludedIds),
       };
     },
-    [allMatching, selectedIds, excludedIds, search, date_from, date_to, possible_duplicate],
+    [allMatching, selectedIds, excludedIds, search, date_from, date_to, possible_duplicate, keyword],
   );
 
   return useMemo(

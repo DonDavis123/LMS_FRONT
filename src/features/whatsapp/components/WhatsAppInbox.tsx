@@ -19,6 +19,7 @@ import type {
   BulkSelection,
   CompanyConnection,
   InboxCounts,
+  InboxKeyword,
   InboxRow,
   InboxState,
   MatchedRecord,
@@ -27,6 +28,7 @@ import { withReturnTo } from "@/shared/utils/returnTo";
 import { formatIst } from "@/features/whatsapp/utils/formatIst";
 import { notifyWhatsAppChanged, onWhatsAppNewLeads } from "@/features/whatsapp/hooks/useWhatsAppStatus";
 import { useInboxSelection } from "@/features/whatsapp/hooks/useInboxSelection";
+import KeywordFilter from "@/features/whatsapp/components/KeywordFilter";
 import WhatsAppBulkBar from "@/features/whatsapp/components/WhatsAppBulkBar";
 import BulkActionModal from "@/features/whatsapp/components/BulkActionModal";
 import ApproveChatModal from "@/features/whatsapp/components/ApproveChatModal";
@@ -85,6 +87,8 @@ export default function WhatsAppInbox() {
   const [search, setSearch] = useState("");
   // Off by default: every chat shows until a date or quick range is chosen.
   const [dateRange, setDateRange] = useState<DateRange>(EMPTY_DATE_RANGE);
+  const [keyword, setKeyword] = useState("");
+  const [keywordOptions, setKeywordOptions] = useState<InboxKeyword[]>([]);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
 
@@ -140,6 +144,23 @@ export default function WhatsAppInbox() {
 
   const isEnabled = connection?.is_enabled === true;
 
+  // The keyword filter's options. Best effort: if the keyword service is not
+  // set up or is down, the filter is simply not shown and the inbox still works.
+  useEffect(() => {
+    if (!isEnabled) return;
+    let cancelled = false;
+    WhatsAppService.getInboxKeywords()
+      .then((options) => {
+        if (!cancelled) setKeywordOptions(options);
+      })
+      .catch(() => {
+        if (!cancelled) setKeywordOptions([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isEnabled]);
+
   useEffect(() => {
     if (!isEnabled) return;
     let cancelled = false;
@@ -153,6 +174,7 @@ export default function WhatsAppInbox() {
       page_size: pageSize,
       date_from: dateRange.from || undefined,
       date_to: dateRange.to || undefined,
+      keyword: keyword || undefined,
     })
       .then((data) => {
         if (cancelled) return;
@@ -173,7 +195,7 @@ export default function WhatsAppInbox() {
     return () => {
       cancelled = true;
     };
-  }, [isEnabled, state, search, dateRange, page, pageSize, refreshKey]);
+  }, [isEnabled, state, search, dateRange, keyword, page, pageSize, refreshKey]);
 
   // A sync just added chats (the notification bell heard about it): reload the
   // list and counts. Only the list reloads here, because the bell has already
@@ -182,6 +204,11 @@ export default function WhatsAppInbox() {
 
   const handleSearchChange = useCallback((next: string) => {
     setSearch(next);
+    setPage(1);
+  }, []);
+
+  const handleKeywordChange = useCallback((next: string) => {
+    setKeyword(next);
     setPage(1);
   }, []);
 
@@ -217,15 +244,16 @@ export default function WhatsAppInbox() {
       search,
       date_from: dateRange.from || undefined,
       date_to: dateRange.to || undefined,
+      keyword: keyword || undefined,
     }),
-    [search, dateRange.from, dateRange.to],
+    [search, dateRange.from, dateRange.to, keyword],
   );
   const selection = useInboxSelection({
     enabled: isPendingTab,
     pageIds,
     total: pagination.total,
     filters: selectionFilters,
-    resetKey: `${state}|${search}|${dateRange.from}|${dateRange.to}|${pageSize}`,
+    resetKey: `${state}|${search}|${dateRange.from}|${dateRange.to}|${keyword}|${pageSize}`,
   });
 
   function openBulk(action: BulkAction) {
@@ -237,7 +265,7 @@ export default function WhatsAppInbox() {
     label: `${tab.label} (${counts[tab.value]})`,
   }));
 
-  const isFiltered = search.length > 0 || hasDateRange(dateRange);
+  const isFiltered = search.length > 0 || hasDateRange(dateRange) || keyword.length > 0;
   const showActions = state === "pending" || state === "rejected";
   const showLead = state === "approved" || state === "merged";
   const canApprove = connection?.is_configured === true;
@@ -320,6 +348,7 @@ export default function WhatsAppInbox() {
         </div>
       </div>
       <DateRangeFilter value={dateRange} onChange={handleDateRangeChange} label="First message" />
+      <KeywordFilter options={keywordOptions} value={keyword} onChange={handleKeywordChange} />
 
       {!connection.is_configured && (
         <p role="status" className="shrink-0 border-y border-amber/40 bg-amber/10 px-4 py-3 text-sm text-fg">
@@ -353,7 +382,7 @@ export default function WhatsAppInbox() {
       ) : rows.length === 0 ? (
         <div className="flex min-h-[14rem] flex-1 items-center justify-center">
           <EmptyState
-            text={isFiltered ? "No chats match your search or dates." : EMPTY_TEXT[state]}
+            text={isFiltered ? "No chats match your search, dates or keyword." : EMPTY_TEXT[state]}
             isSearch={isFiltered}
           />
         </div>

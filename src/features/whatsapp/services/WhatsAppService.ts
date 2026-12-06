@@ -11,6 +11,7 @@ import type {
   CompanyConnection,
   FirstImportPreview,
   InboxCounts,
+  InboxKeyword,
   InboxQuery,
   InboxResponse,
   OperatorConnection,
@@ -115,12 +116,21 @@ export const WhatsAppService = {
     if (query.date_from) params.date_from = query.date_from;
     if (query.date_to) params.date_to = query.date_to;
     if (query.possible_duplicate) params.possible_duplicate = true;
+    const keyword = query.keyword?.trim();
+    if (keyword) params.keyword = keyword;
 
     const { data } = await apiClient.get<InboxResponse>(`${WHATSAPP}/inbox/`, { params });
     if (!data || !Array.isArray(data.results) || !data.pagination || !data.counts) {
       throw new Error("Invalid inbox response from the server.");
     }
     return data;
+  },
+
+  /** GET /whatsapp/inbox/keywords/ — the options of the keyword filter. 503 when the keyword service is not set up. */
+  async getInboxKeywords(): Promise<InboxKeyword[]> {
+    const { data } = await apiClient.get<{ results: InboxKeyword[] }>(`${WHATSAPP}/inbox/keywords/`);
+    if (!data || !Array.isArray(data.results)) throw new Error("Invalid keyword response from the server.");
+    return data.results;
   },
 
   /** GET /whatsapp/inbox/summary/ — the counts per state. */
