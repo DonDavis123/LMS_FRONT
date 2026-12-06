@@ -40,6 +40,21 @@ export default function TasksPage() {
     setIsAdminUser(isAdmin(authStorage.getUser()));
   }, []);
 
+  // "View tasks" links (e.g. from the lead conversion screen) open this page as
+  // /dashboard/tasks?search=<lead name>: show that search in both tabs, with no
+  // leftover filters hiding rows, then drop the parameter from the address.
+  useEffect(() => {
+    const term = new URLSearchParams(window.location.search).get("search")?.trim().slice(0, 100);
+    if (!term) return;
+    for (const tab of [open, completed]) {
+      tab.toolbarProps.onFiltersChange([]);
+      tab.toolbarProps.onSearchChange(term);
+    }
+    window.history.replaceState(null, "", window.location.pathname);
+    // Runs once on arrival; the tab handlers are stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(() => setToast(null), 3000);

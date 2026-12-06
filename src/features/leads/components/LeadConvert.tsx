@@ -76,6 +76,17 @@ function extractErrorMessage(error: unknown, fallback: string): string {
   return fallback;
 }
 
+/** True for the backend's "lead still has unfinished / unverified tasks" refusal. */
+function isTaskBlockMessage(message: string | null): boolean {
+  return !!message && message.includes("Complete and verify all of its tasks");
+}
+
+/** Opens the Tasks page already searched for this lead (search also matches the related lead's name). */
+function leadTasksHref(lead: Lead): string {
+  const term = (lead.name || lead.email || "").trim().slice(0, 100);
+  return term ? `/dashboard/tasks?search=${encodeURIComponent(term)}` : "/dashboard/tasks";
+}
+
 function initialChoice(matches: { id: string }[], saved: Choice | undefined): Choice {
   if (saved === NEW) return NEW;
   if (saved && matches.some((m) => m.id === saved)) return saved;
@@ -280,7 +291,16 @@ export default function LeadConvert({ lead }: LeadConvertProps) {
         </div>
 
         {error && (
-          <p ref={errorRef as React.RefObject<HTMLParagraphElement>} role="alert" className="mx-6 mt-5 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>
+          <p ref={errorRef as React.RefObject<HTMLParagraphElement>} role="alert" className="mx-6 mt-5 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">{error}
+            {isTaskBlockMessage(error) && (
+              <>
+                {" "}
+                <Link href={leadTasksHref(lead)} className="font-semibold underline underline-offset-2 hover:opacity-80">
+                  View tasks
+                </Link>
+              </>
+            )}
+          </p>
         )}
 
         {isChecking ? (
@@ -291,9 +311,16 @@ export default function LeadConvert({ lead }: LeadConvertProps) {
         ) : checkError ? (
           <div className="space-y-3 p-6">
             <p role="alert" className="rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">{checkError}</p>
-            <button type="button" onClick={() => setReloadKey((k) => k + 1)} className="rounded-md border border-line px-4 py-2 text-sm font-medium text-fg hover:bg-paper">
-              Retry
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {isTaskBlockMessage(checkError) && (
+                <Link href={leadTasksHref(lead)} className="rounded-md bg-ink px-4 py-2 text-sm font-semibold text-white hover:bg-ink-2">
+                  View tasks
+                </Link>
+              )}
+              <button type="button" onClick={() => setReloadKey((k) => k + 1)} className="rounded-md border border-line px-4 py-2 text-sm font-medium text-fg hover:bg-paper">
+                Retry
+              </button>
+            </div>
           </div>
         ) : (
           <div className="space-y-5 p-6">
