@@ -84,6 +84,7 @@ export default function WhatsAppInbox() {
   const [connectionReloadKey, setConnectionReloadKey] = useState(0);
 
   const [state, setState] = useState<InboxState>("pending");
+  const tabsRef = useRef<HTMLDivElement>(null);
   const [search, setSearch] = useState("");
   // Off by default: every chat shows until a date or quick range is chosen.
   const [dateRange, setDateRange] = useState<DateRange>(EMPTY_DATE_RANGE);
@@ -113,6 +114,13 @@ export default function WhatsAppInbox() {
     setToast({ kind, message });
     toastTimer.current = window.setTimeout(() => setToast(null), kind === "error" ? 5000 : 3000);
   }, []);
+
+  // On phones the five tabs scroll sideways: keep the active one in view.
+  useEffect(() => {
+    tabsRef.current
+      ?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+      ?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+  }, [state]);
 
   useEffect(() => {
     return () => {
@@ -307,7 +315,7 @@ export default function WhatsAppInbox() {
 
   return (
     <div className="lp-card lp-list-page">
-      <div className="lp-list-head flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-surface px-3 py-2 sm:px-4">
+      <div className="lp-list-head lp-wa-head flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-surface px-3 py-2 sm:px-4">
         <div className="lp-head-title order-1 min-w-0">
           <h1 className="font-serif text-lg leading-tight text-fg">WhatsApp Inbox</h1>
           <p className="text-xs text-ink-soft">
@@ -325,10 +333,12 @@ export default function WhatsAppInbox() {
         <div className="lp-head-actions order-2 ml-auto flex gap-2 sm:order-3 min-[1700px]:order-4">
           <Link
             href="/dashboard/whatsapp/settings"
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-surface px-3 py-1.5 text-sm font-medium text-fg transition hover:bg-paper active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
+            aria-label="WhatsApp settings"
+            title="Settings"
+            className="lp-wa-settings inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-surface px-3 py-1.5 text-sm font-medium text-fg transition hover:bg-paper active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber"
           >
             <Settings size={14} aria-hidden="true" />
-            Settings
+            <span className="lp-wa-settings__label">Settings</span>
           </Link>
         </div>
         {/* Tabs share the header bar on wide screens (saves a whole row of
@@ -336,7 +346,7 @@ export default function WhatsAppInbox() {
             that. shrink-0 + vertical padding: the row has overflow-x-auto,
             so without them the card's flex column can squeeze the tabs or
             clip the active thumb's shadow / focus ring. */}
-        <div className="order-4 w-full shrink-0 overflow-x-auto py-1 min-[1700px]:order-2 min-[1700px]:w-auto min-[1700px]:overflow-visible [&>div]:mt-0">
+        <div ref={tabsRef} className="lp-wa-tabs order-4 w-full shrink-0 overflow-x-auto py-1 min-[1700px]:order-2 min-[1700px]:w-auto min-[1700px]:overflow-visible [&>div]:mt-0">
           <Tabs
             tabs={tabs}
             active={state}

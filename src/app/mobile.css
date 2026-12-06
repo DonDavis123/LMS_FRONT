@@ -186,6 +186,65 @@
       inset 0 1px 0 rgba(255, 255, 255, 0.45);
   }
 
+  /* ── WhatsApp Inbox header ─────────────────────────────────────────────
+     Title left, Settings as a small icon button top-right, search under
+     them, the five status tabs on one swipeable row. Tighter padding/gaps
+     so the card is no taller than it has to be. */
+  .lp-list-head.lp-wa-head:not(.lp-bulk) {
+    gap: 0.5rem 0.5rem;
+    padding: 0.75rem;
+    border-radius: 1.125rem;
+  }
+  .lp-list-head.lp-wa-head:not(.lp-bulk) > .lp-head-title {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .lp-wa-head .lp-head-title h1 {
+    font-size: 1.375rem;
+  }
+  .lp-wa-head .lp-head-title p {
+    margin-top: 0.125rem;
+    font-size: 0.75rem;
+  }
+  .lp-list-head.lp-wa-head .lp-wa-settings {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    align-self: start;
+    width: 2.25rem;
+    height: 2.25rem;
+    min-height: 0;
+    padding: 0;
+    border-radius: 0.75rem;
+  }
+  .lp-wa-settings__label {
+    display: none;
+  }
+  .lp-wa-head .lp-head-tools input[type="search"] {
+    height: 2.5rem;
+  }
+  /* Tabs: one line, never squeezed. Equal-width options are kept (the thumb
+     relies on it); the row scrolls sideways when they don't all fit. */
+  .lp-wa-head .lp-wa-tabs {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    margin-inline: -0.25rem;
+    padding: 0.25rem;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .lp-wa-head .lp-wa-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .lp-wa-head .lp-wa-tabs [role="tablist"] {
+    min-width: max-content;
+  }
+  .lp-wa-head .lp-wa-tabs [role="tab"] {
+    white-space: nowrap;
+    padding-inline: 0.875rem;
+    font-size: 0.8125rem;
+  }
+
   /* ── Date-range strip ──────────────────────────────────────────────── */
   .lp-date-strip {
     margin-top: 0.625rem;

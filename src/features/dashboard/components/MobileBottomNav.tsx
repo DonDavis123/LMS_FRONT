@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Contact2, Handshake, Home, Menu, Users as UsersIcon } from "lucide-react";
+import { Contact2, Home, Menu, Phone, SquareCheckBig, Users as UsersIcon } from "lucide-react";
+import { CALLS_ENABLED } from "@/features/calls/config";
 
 interface MobileBottomNavProps {
   /** Opens the full navigation drawer (Companies, Activities, Admin …). */
@@ -14,13 +15,15 @@ const TABS = [
   { href: "/dashboard", label: "Home", icon: Home, exact: true },
   { href: "/dashboard/leads", label: "Leads", icon: UsersIcon, exact: false },
   { href: "/dashboard/contacts", label: "Contacts", icon: Contact2, exact: false },
-  { href: "/dashboard/deals", label: "Deals", icon: Handshake, exact: false },
+  { href: "/dashboard/tasks", label: "Tasks", icon: SquareCheckBig, exact: false },
+  // Same feature switch as the sidebar: when Calls is off its slot goes back to "Menu".
+  ...(CALLS_ENABLED ? [{ href: "/dashboard/calls", label: "Calls", icon: Phone, exact: false }] : []),
 ];
 
 /**
- * Phone-only tab bar (hidden by CSS from 768px up). The four most-used
- * sections are one tap away; "Menu" opens the existing sidebar drawer for
- * everything else. It is a normal flex child of the shell — not fixed — so the
+ * Phone-only tab bar (hidden by CSS from 768px up). The five most-used
+ * sections are one tap away; the full sidebar drawer (Deals, Companies,
+ * Activities, Admin …) opens from the toggle button in the top bar. It is a normal flex child of the shell — not fixed — so the
  * page content ends exactly where the bar begins.
  */
 export default function MobileBottomNav({ onOpenMenu, isMenuOpen }: MobileBottomNavProps) {
@@ -44,18 +47,20 @@ export default function MobileBottomNav({ onOpenMenu, isMenuOpen }: MobileBottom
           </Link>
         );
       })}
-      <button
-        type="button"
-        onClick={onOpenMenu}
-        aria-expanded={isMenuOpen}
-        aria-label="Open full menu"
-        className="lp-bottom-nav__item"
-      >
-        <span className="lp-bottom-nav__icon">
-          <Menu size={20} aria-hidden="true" />
-        </span>
-        Menu
-      </button>
+      {!CALLS_ENABLED && (
+        <button
+          type="button"
+          onClick={onOpenMenu}
+          aria-expanded={isMenuOpen}
+          aria-label="Open full menu"
+          className="lp-bottom-nav__item"
+        >
+          <span className="lp-bottom-nav__icon">
+            <Menu size={20} aria-hidden="true" />
+          </span>
+          Menu
+        </button>
+      )}
     </nav>
   );
 }
