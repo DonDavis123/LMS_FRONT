@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { ArrowRight, CalendarRange } from "lucide-react";
 import DateInput from "@/shared/components/DateInput";
 import {
@@ -14,6 +15,8 @@ interface DateRangeFilterProps {
   onChange: (range: DateRange) => void;
   /** Name of the date being filtered, shown at the left of the strip. */
   label?: string;
+  /** Extra controls shown at the end of the strip, right after the quick ranges. */
+  trailing?: ReactNode;
 }
 
 const PRESETS: { id: DateRangePreset; label: string }[] = [
@@ -30,7 +33,7 @@ const PRESETS: { id: DateRangePreset; label: string }[] = [
  * ends can never cross: picking a From after To moves To along, and vice versa.
  * Clearing an end leaves the range open on that side.
  */
-export default function DateRangeFilter({ value, onChange, label = "Created" }: DateRangeFilterProps) {
+export default function DateRangeFilter({ value, onChange, label = "Created", trailing }: DateRangeFilterProps) {
   const active = detectPreset(value);
 
   function setFrom(from: string) {
@@ -89,6 +92,7 @@ export default function DateRangeFilter({ value, onChange, label = "Created" }: 
           );
         })}
       </div>
+      {trailing}
     </div>
   );
 }

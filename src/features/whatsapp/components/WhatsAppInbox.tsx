@@ -347,8 +347,12 @@ export default function WhatsAppInbox() {
           />
         </div>
       </div>
-      <DateRangeFilter value={dateRange} onChange={handleDateRangeChange} label="First message" />
-      <KeywordFilter options={keywordOptions} value={keyword} onChange={handleKeywordChange} />
+      <DateRangeFilter
+        value={dateRange}
+        onChange={handleDateRangeChange}
+        label="First message"
+        trailing={<KeywordFilter options={keywordOptions} value={keyword} onChange={handleKeywordChange} />}
+      />
 
       {!connection.is_configured && (
         <p role="status" className="shrink-0 border-y border-amber/40 bg-amber/10 px-4 py-3 text-sm text-fg">

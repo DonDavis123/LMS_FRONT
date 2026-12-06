@@ -1,6 +1,8 @@
 "use client";
 
-import { Tag } from "lucide-react";
+import { useRef, useState } from "react";
+import { Check, SlidersHorizontal, X } from "lucide-react";
+import FloatingPopover from "@/shared/components/FloatingPopover";
 import type { InboxKeyword } from "@/features/whatsapp/types/whatsapp.types";
 
 interface KeywordFilterProps {
@@ -11,49 +13,100 @@ interface KeywordFilterProps {
 }
 
 /**
- * Keyword strip shown under the date strip. One keyword at a time; clicking
- * the picked chip again (or "All") clears it. Renders nothing without options.
+ * "Add filter" button for the date strip, styled like the leads filter button.
+ * It opens a list of keywords; picking one applies it at once and shows it as
+ * a removable chip. One keyword at a time; picking it again clears it.
+ * Renders nothing without options.
  */
 export default function KeywordFilter({ options, value, onChange }: KeywordFilterProps) {
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
+
   if (options.length === 0) return null;
 
-  const chips = [{ keyword: "", label: "All" }, ...options.map((o) => ({ keyword: o.keyword, label: o.keyword }))];
+  const picked = value.toLowerCase();
+
+  function pick(keyword: string) {
+    onChange(keyword.toLowerCase() === picked ? "" : keyword);
+    setIsOpen(false);
+  }
 
   return (
-    <div
-      role="group"
-      aria-label="Keyword filter"
-      className="lp-date-strip flex flex-col gap-2 border-b border-line bg-paper/60 px-3 py-2 md:flex-row md:flex-wrap md:items-center md:gap-x-3 md:gap-y-1.5 md:py-1.5 sm:px-4"
-    >
-      <span className="hidden items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink-soft md:flex">
-        <Tag size={14} aria-hidden="true" />
-        Keyword
-      </span>
-      <div
-        className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0 [&::-webkit-scrollbar]:hidden"
-        role="radiogroup"
-        aria-label="Keywords"
+    <div className="flex flex-wrap items-center gap-2">
+      {value && (
+        <span className="flex items-center gap-1.5 rounded-full border border-slate-light bg-slate-light/60 px-3 py-1.5 text-xs font-medium text-slate shadow-sm">
+          {value}
+          <button
+            type="button"
+            onClick={() => onChange("")}
+            aria-label={`Remove ${value} filter`}
+            className="rounded-full p-0.5 text-slate/70 transition hover:bg-surface hover:text-danger"
+          >
+            <X size={12} />
+          </button>
+        </span>
+      )}
+
+      <button
+        ref={triggerRef}
+        type="button"
+        onClick={() => setIsOpen((open) => !open)}
+        aria-expanded={isOpen}
+        aria-haspopup="dialog"
+        className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+          isOpen
+            ? "border-ink bg-ink text-white shadow-sm"
+            : "border-dashed border-line text-ink-soft hover:border-slate hover:text-slate"
+        }`}
       >
-        {chips.map((chip) => {
-          const selected = value.toLowerCase() === chip.keyword.toLowerCase();
-          return (
-            <button
-              key={chip.keyword || "__all"}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              onClick={() => onChange(selected ? "" : chip.keyword)}
-              className={`shrink-0 rounded-full border px-3.5 py-2 text-xs font-medium transition active:scale-[0.97] md:px-3 md:py-1 ${
-                selected
-                  ? "border-ink bg-ink text-white shadow-sm"
-                  : "border-line bg-surface text-fg hover:border-slate hover:bg-paper"
-              }`}
-            >
-              {chip.label}
-            </button>
-          );
-        })}
-      </div>
+        <SlidersHorizontal size={13} />
+        Add filter
+      </button>
+
+      {isOpen && (
+        <FloatingPopover
+          anchorRef={triggerRef}
+          onClose={() => setIsOpen(false)}
+          width={280}
+          ariaLabel="Keyword filter"
+          zIndex={100}
+        >
+          <div className="mb-2 flex items-center justify-between">
+            <p className="text-sm font-semibold text-fg">Keyword</p>
+            {value && (
+              <button
+                type="button"
+                onClick={() => pick(value)}
+                className="text-xs font-medium text-ink-soft transition hover:text-danger"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+          <div className="flex max-h-60 flex-wrap gap-1.5 overflow-y-auto" role="radiogroup" aria-label="Keywords">
+            {options.map((option) => {
+              const selected = option.keyword.toLowerCase() === picked;
+              return (
+                <button
+                  key={option.keyword}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => pick(option.keyword)}
+                  className={`flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-medium transition active:scale-[0.97] ${
+                    selected
+                      ? "border-ink bg-ink text-white shadow-sm"
+                      : "border-line bg-surface text-fg hover:border-slate hover:bg-paper"
+                  }`}
+                >
+                  {selected && <Check size={12} aria-hidden="true" />}
+                  {option.keyword}
+                </button>
+              );
+            })}
+          </div>
+        </FloatingPopover>
+      )}
     </div>
   );
 }
