@@ -423,6 +423,7 @@ export default function LeadList({
                       </div>
                     </td>
                     <td className="px-4 py-3">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <Link
                         href={`/dashboard/leads/${lead.id}`}
                         onClick={(event) => {
@@ -442,16 +443,17 @@ export default function LeadList({
                         {lead.name || "(No name)"}
                       </Link>
                       {lead.name_pending && (
-                        <span className="ml-2 rounded-full bg-paper px-2.5 py-1 text-xs font-medium text-ink-soft">
+                        <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-line bg-paper px-2.5 py-0.5 text-[11px] font-medium leading-5 text-ink-soft">
                           Name pending
                         </span>
                       )}
+                      </div>
                     </td>
                     <td className="px-4 py-3 text-ink-soft">{lead.phone || "—"}</td>
                     <td className="px-4 py-3 text-ink-soft">{lead.email || "—"}</td>
                     <td className="px-4 py-3">
                       <span
-                        className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                        className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${
                           getOptionColorStyle(picklistColors.lead_source?.[lead.lead_source])?.pill ?? "bg-slate-light text-slate"
                         }`}
                       >

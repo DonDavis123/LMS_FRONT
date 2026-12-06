@@ -610,7 +610,7 @@ function InboxTableRow({
           )}
         </td>
       )}
-      <td className="px-4 py-3">
+      <td className="min-w-[10rem] px-4 py-3">
         <div className="flex flex-wrap items-center gap-1.5">
           {row.possible_duplicate && (
             row.matched_record && row.matched_record.name != null ? (
@@ -620,14 +620,14 @@ function InboxTableRow({
                   WHATSAPP_RETURN_PATH,
                 )}
                 title={`Open matching ${row.matched_record.type}: ${row.matched_record.name || "(No name)"}`}
-                className="rounded-full bg-amber/20 px-2.5 py-1 text-xs font-medium text-amber-dark hover:bg-amber/30 hover:underline"
+                className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-amber/20 px-2.5 py-1 text-xs font-medium text-amber-dark hover:bg-amber/30 hover:underline"
               >
                 Possible duplicate
               </Link>
             ) : (
               <span
                 title={row.matched_record ? "The matching record no longer exists" : undefined}
-                className="rounded-full bg-amber/20 px-2.5 py-1 text-xs font-medium text-amber-dark"
+                className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-amber/20 px-2.5 py-1 text-xs font-medium text-amber-dark"
               >
                 Possible duplicate
               </span>
@@ -637,7 +637,7 @@ function InboxTableRow({
             <span className="text-sm text-fg">{row.matched_record?.name || "Existing client"}</span>
           )}
           {state === "rejected" && rejectReason && (
-            <span title={row.reject_note || undefined} className="rounded-full bg-paper px-2.5 py-1 text-xs font-medium text-ink-soft">
+            <span title={row.reject_note || undefined} className="inline-flex max-w-full items-center rounded-full bg-paper px-2.5 py-1 text-xs font-medium text-ink-soft">
               {rejectReason}
             </span>
           )}

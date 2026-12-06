@@ -104,7 +104,7 @@ export default function LeadDetail({ lead, onLeadChange }: LeadDetailProps) {
             <h1 className="font-serif text-2xl text-fg">
               {lead.name || "(No name)"}
               {lead.name_pending && (
-                <span className="ml-2 rounded-full bg-paper px-2.5 py-1 align-middle font-sans text-xs font-medium text-ink-soft">
+                <span className="ml-2 inline-flex items-center whitespace-nowrap rounded-full border border-line bg-paper px-2.5 py-0.5 align-middle font-sans text-xs font-medium text-ink-soft">
                   Name pending
                 </span>
               )}
