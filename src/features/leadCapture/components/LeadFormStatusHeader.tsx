@@ -65,10 +65,16 @@ export default function LeadFormStatusHeader({ form, isToggling, onToggle }: Lea
       </div>
 
       {cannotUnblock && (
-        <p className="border-t border-line bg-paper/50 px-4 py-2.5 text-xs text-ink-soft">
-          Choose a lead source and an eligible owner in the settings below and save them. The form can be turned on
-          once both are set.
-        </p>
+        <div
+          role="alert"
+          className="flex items-start gap-2 border-t border-danger/40 bg-danger-soft px-4 py-3 text-sm font-medium text-danger"
+        >
+          <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+          <p>
+            Choose a lead source and an eligible owner in the settings below and save them. The form can be turned on
+            once both are set.
+          </p>
+        </div>
       )}
 
       {form.needs_attention && (
