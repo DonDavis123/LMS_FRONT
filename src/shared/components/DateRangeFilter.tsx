@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ArrowRight, CalendarRange } from "lucide-react";
 import DateInput from "@/shared/components/DateInput";
 import {
@@ -34,7 +34,15 @@ const PRESETS: { id: DateRangePreset; label: string }[] = [
  * Clearing an end leaves the range open on that side.
  */
 export default function DateRangeFilter({ value, onChange, label = "Created", trailing }: DateRangeFilterProps) {
-  const active = detectPreset(value);
+  // Remember which chip was clicked. Some presets can produce the very same
+  // dates (e.g. "This month" and "Last 7 days" in the first week of a month), so
+  // the range alone can't tell which one the person meant.
+  const [clicked, setClicked] = useState<DateRangePreset | null>(null);
+  const clickedRange = clicked ? presetRange(clicked) : null;
+  const active =
+    clicked && clickedRange && clickedRange.from === value.from && clickedRange.to === value.to
+      ? clicked
+      : detectPreset(value);
 
   function setFrom(from: string) {
     onChange({ from, to: from && value.to && from > value.to ? from : value.to });
@@ -80,7 +88,10 @@ export default function DateRangeFilter({ value, onChange, label = "Created", tr
               type="button"
               role="radio"
               aria-checked={selected}
-              onClick={() => onChange(presetRange(preset.id))}
+              onClick={() => {
+                setClicked(preset.id);
+                onChange(presetRange(preset.id));
+              }}
               className={`shrink-0 rounded-full border px-3.5 py-2 text-xs font-medium transition active:scale-[0.97] md:px-3 md:py-1 ${
                 selected
                   ? "border-ink bg-ink text-white shadow-sm"
