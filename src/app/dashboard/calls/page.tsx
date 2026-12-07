@@ -21,7 +21,7 @@ import { callLoggedMessage } from "@/features/calls/utils/callFormat";
 import type { FilterCondition } from "@/shared/components/FilterBar";
 import { usePersistedListFilters } from "@/features/savedFilters/hooks/usePersistedListFilters";
 import type { PaginationMeta } from "@/shared/types/pagination";
-import type { SortState } from "@/shared/types/sort";
+import { usePersistedPagination } from "@/features/savedFilters/hooks/usePersistedPagination";
 
 type CallsView = "planned" | "completed";
 
@@ -49,10 +49,9 @@ export default function CallsPage() {
   // One row per lead / contact (not one per call).
   const [rows, setRows] = useState<CallRecordRow[]>([]);
   const [pagination, setPagination] = useState<PaginationMeta>(EMPTY_PAGINATION);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const { search, filters, setSearch, setFilters } = usePersistedListFilters("calls");
-  const [sort, setSort] = useState<SortState | null>(null);
+  // Page, rows per page and sort are remembered per user on the server, so coming back from a record lands on the same page.
+  const { page, setPage, pageSize, setPageSize, sort, setSort } = usePersistedPagination("calls", { defaultPageSize: DEFAULT_PAGE_SIZE });
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [modalState, setModalState] = useState<ModalState>(null);
@@ -94,14 +93,14 @@ export default function CallsPage() {
         if (requestId === latestRequest.current) setIsLoading(false);
       }
     },
-    [page, pageSize, sort, filters, search],
+    [page, pageSize, sort, filters, search, setPage],
   );
 
   // Stable identity: SearchBox debounces on this callback.
   const handleSearchChange = useCallback((next: string) => {
     setSearch(next);
     setPage(1);
-  }, [setSearch]);
+  }, [setSearch, setPage]);
 
   useEffect(() => {
     if (!CALLS_ENABLED) {

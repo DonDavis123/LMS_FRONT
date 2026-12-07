@@ -7,7 +7,6 @@ import Modal from "@/shared/components/Modal";
 import { usePersistedListFilters } from "@/features/savedFilters/hooks/usePersistedListFilters";
 import { usePersistedState } from "@/features/savedFilters/hooks/usePersistedState";
 import type { PaginationMeta } from "@/shared/types/pagination";
-import type { SortState } from "@/shared/types/sort";
 import { extractApiError } from "@/shared/utils/apiError";
 import { userService } from "@/features/users/services/userService";
 import { isRelationshipManager, type LeadOwnerOption } from "@/features/auth/types/auth.types";
@@ -23,6 +22,7 @@ import DealBoardFilters, {
 import DealForecastCards from "@/features/deals/components/DealForecastCards";
 import DealForm, { DEAL_FORM_TITLE_ID } from "@/features/deals/components/DealForm";
 import DealList from "@/features/deals/components/DealList";
+import { usePersistedPagination } from "@/features/savedFilters/hooks/usePersistedPagination";
 
 type DealsView = "board" | "list";
 type ModalState = { mode: "create" | "edit"; deal?: Deal } | null;
@@ -86,9 +86,8 @@ function DealsPageInner() {
   // List state (same shape as the tasks page)
   const [deals, setDeals] = useState<Deal[]>([]);
   const { filters, setFilters } = usePersistedListFilters("deals");
-  const [sort, setSort] = useState<SortState | null>(null);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  // Page, rows per page and sort are remembered per user on the server, so coming back from a record lands on the same page.
+  const { page, setPage, pageSize, setPageSize, sort, setSort } = usePersistedPagination("deals", { defaultPageSize: DEFAULT_PAGE_SIZE });
   const [pagination, setPagination] = useState<PaginationMeta>(EMPTY_PAGINATION);
   const [isListLoading, setIsListLoading] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
@@ -179,7 +178,7 @@ function DealsPageInner() {
     return () => {
       cancelled = true;
     };
-  }, [view, page, pageSize, filters, sort, refreshKey]);
+  }, [view, page, pageSize, filters, sort, refreshKey, setPage]);
 
   async function handleSubmit(payload: CreateDealPayload) {
     if (modalState?.mode === "edit" && modalState.deal) {

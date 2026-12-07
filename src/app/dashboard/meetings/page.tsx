@@ -13,7 +13,7 @@ import type {
   MeetingListItem,
 } from "@/features/meetings/types/meeting.types";
 import type { PaginationMeta } from "@/shared/types/pagination";
-import type { SortState } from "@/shared/types/sort";
+import { usePersistedPagination } from "@/features/savedFilters/hooks/usePersistedPagination";
 
 type ModalState = { mode: "create" | "edit"; meeting?: Meeting } | null;
 
@@ -31,8 +31,8 @@ export default function MeetingsPage() {
   const [meetings, setMeetings] = useState<MeetingListItem[]>([]);
   const [pagination, setPagination] =
     useState<PaginationMeta>(EMPTY_PAGINATION);
-  const [page, setPage] = useState(1);
-  const [sort, setSort] = useState<SortState | null>(null);
+  // Page and sort are remembered per user on the server, so coming back from a meeting lands on the same page.
+  const { page, setPage, sort, setSort } = usePersistedPagination("meetings", { defaultPageSize: PAGE_SIZE });
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [modalState, setModalState] = useState<ModalState>(null);
@@ -68,7 +68,7 @@ export default function MeetingsPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [page, sort]);
+  }, [page, sort, setPage]);
 
   useEffect(() => {
     void load(page);

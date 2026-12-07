@@ -7,9 +7,9 @@ import AccountList from "@/features/accounts/components/AccountList";
 import { AccountService } from "@/features/accounts/services/AccountService";
 import type { Account } from "@/features/accounts/types/account.types";
 import type { PaginationMeta } from "@/shared/types/pagination";
-import type { SortState } from "@/shared/types/sort";
 import { withDateRange } from "@/shared/utils/dateRangeFilter";
 import { usePersistedListFilters } from "@/features/savedFilters/hooks/usePersistedListFilters";
+import { usePersistedPagination } from "@/features/savedFilters/hooks/usePersistedPagination";
 
 const DEFAULT_PAGE_SIZE = 10;
 const EMPTY_PAGINATION: PaginationMeta = {
@@ -25,9 +25,8 @@ function AccountsPageInner() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   // Search, filters and date range are remembered per user until cleared.
   const { search, filters, dateRange, setSearch, setFilters, setDateRange } = usePersistedListFilters("accounts");
-  const [sort, setSort] = useState<SortState | null>(null);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  // Page, rows per page and sort are remembered per user on the server, so coming back from a record lands on the same page.
+  const { page, setPage, pageSize, setPageSize, sort, setSort } = usePersistedPagination("accounts", { defaultPageSize: DEFAULT_PAGE_SIZE });
   const [pagination, setPagination] = useState<PaginationMeta>(EMPTY_PAGINATION);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +37,7 @@ function AccountsPageInner() {
   const handleSearchChange = useCallback((next: string) => {
     setSearch(next);
     setPage(1);
-  }, [setSearch]);
+  }, [setSearch, setPage]);
 
   useEffect(() => {
     let cancelled = false;
@@ -64,7 +63,7 @@ function AccountsPageInner() {
     return () => {
       cancelled = true;
     };
-  }, [page, pageSize, search, filters, dateRange, sort, refreshKey]);
+  }, [page, pageSize, search, filters, dateRange, sort, refreshKey, setPage]);
 
   useEffect(() => {
     const createdId = searchParams.get("created");

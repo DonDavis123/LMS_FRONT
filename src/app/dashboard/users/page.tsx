@@ -10,8 +10,8 @@ import type { ManagedUser, ManagedUserDetail } from "@/features/users/types/user
 import { useRequireSuperAdmin } from "@/features/auth/hooks/useRequireSuperAdmin";
 import { usePersistedListFilters } from "@/features/savedFilters/hooks/usePersistedListFilters";
 import type { PaginationMeta } from "@/shared/types/pagination";
-import type { SortState } from "@/shared/types/sort";
 import { extractApiError } from "@/shared/utils/apiError";
+import { usePersistedPagination } from "@/features/savedFilters/hooks/usePersistedPagination";
 
 const DEFAULT_PAGE_SIZE = 10;
 const EMPTY_PAGINATION: PaginationMeta = {
@@ -27,9 +27,8 @@ function UsersPageInner() {
   const { user: currentUser, isAllowed } = useRequireSuperAdmin();
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const { search, filters, setSearch, setFilters } = usePersistedListFilters("users");
-  const [sort, setSort] = useState<SortState | null>(null);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  // Page, rows per page and sort are remembered per user on the server, so coming back from a record lands on the same page.
+  const { page, setPage, pageSize, setPageSize, sort, setSort } = usePersistedPagination("users", { defaultPageSize: DEFAULT_PAGE_SIZE });
   const [pagination, setPagination] = useState<PaginationMeta>(EMPTY_PAGINATION);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +63,7 @@ function UsersPageInner() {
     return () => {
       cancelled = true;
     };
-  }, [isAllowed, page, pageSize, search, filters, sort, refreshKey]);
+  }, [isAllowed, page, pageSize, search, filters, sort, refreshKey, setPage]);
 
   function showToast(message: string) {
     if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
@@ -81,7 +80,7 @@ function UsersPageInner() {
   const handleSearchChange = useCallback((next: string) => {
     setSearch(next);
     setPage(1);
-  }, [setSearch]);
+  }, [setSearch, setPage]);
 
   function handleCreated(created: ManagedUserDetail) {
     setIsCreateOpen(false);

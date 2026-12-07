@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePersistedListFilters } from "@/features/savedFilters/hooks/usePersistedListFilters";
+import { usePersistedPagination } from "@/features/savedFilters/hooks/usePersistedPagination";
 import { TaskService } from "@/features/tasks/services/TaskService";
 import type { Task } from "@/features/tasks/types/task.types";
 import {
@@ -33,10 +34,14 @@ export function useTaskView(view: TaskView, refreshKey: number) {
   );
   const [rows, setRows] = useState<Task[]>([]);
   const [pagination, setPagination] = useState<PaginationMeta>(EMPTY_PAGINATION);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
-  const [sort, setSort] = useState<SortState | null>(
-    view === "completed" ? { field: "completed_at", direction: "desc" } : null
+  // Page, rows per page and sort are remembered per user on the server, one set
+  // per tab, so coming back from a task lands on the same page of the same tab.
+  const { page, setPage, pageSize, setPageSize, sort, setSort } = usePersistedPagination(
+    view === "open" ? "tasks-open" : "tasks-completed",
+    {
+      defaultPageSize: DEFAULT_PAGE_SIZE,
+      defaultSort: view === "completed" ? { field: "completed_at", direction: "desc" } : null,
+    }
   );
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -85,7 +90,7 @@ export function useTaskView(view: TaskView, refreshKey: number) {
         if (requestId === latestRequest.current) setIsLoading(false);
       }
     },
-    [pageSize, requestFilters, sort, search]
+    [pageSize, requestFilters, sort, search, setPage]
   );
 
   useEffect(() => {
@@ -98,7 +103,7 @@ export function useTaskView(view: TaskView, refreshKey: number) {
       setSearch(next);
       setPage(1);
     },
-    [setSearch]
+    [setSearch, setPage]
   );
 
   const hasQuery = filters.length > 0 || search.length > 0;

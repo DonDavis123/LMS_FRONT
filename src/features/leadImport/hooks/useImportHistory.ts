@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePersistedPagination } from "@/features/savedFilters/hooks/usePersistedPagination";
 import { LeadImportService } from "@/features/leadImport/services/LeadImportService";
 import type { HistoryItem } from "@/features/leadImport/types/leadImport.types";
 import { isRunningItem } from "@/features/leadImport/utils/historyView";
@@ -16,8 +17,12 @@ export const HISTORY_POLL_MS = 8000;
  * - Polling runs only while some row is running and the tab is visible.
  */
 export function useImportHistory(initialPageSize = 10) {
-  const [page, setPageState] = useState(1);
-  const [pageSize, setPageSizeState] = useState(initialPageSize);
+  // The page and rows per page are remembered per user on the server, so coming
+  // back from an import's report lands on the same page of the history.
+  const { page, pageSize, setPage: setPageState, setPageSize: setPageSizeState } = usePersistedPagination(
+    "import-history",
+    { defaultPageSize: initialPageSize },
+  );
   const [items, setItems] = useState<HistoryItem[]>([]);
   const [pagination, setPagination] = useState<PaginationMeta | null>(null);
   const [loading, setLoading] = useState(true);
@@ -49,7 +54,7 @@ export function useImportHistory(initialPageSize = 10) {
         }
       }
     },
-    [page, pageSize],
+    [page, pageSize, setPageState],
   );
 
   useEffect(() => {
@@ -77,7 +82,7 @@ export function useImportHistory(initialPageSize = 10) {
       setLoading(true);
       setPageState(target);
     },
-    [page],
+    [page, setPageState],
   );
 
   const setPageSize = useCallback(
@@ -87,7 +92,7 @@ export function useImportHistory(initialPageSize = 10) {
       setPageState(1);
       setPageSizeState(next);
     },
-    [pageSize],
+    [pageSize, setPageSizeState, setPageState],
   );
 
   const refresh = useCallback(() => fetchPage(true), [fetchPage]);

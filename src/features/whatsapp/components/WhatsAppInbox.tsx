@@ -13,6 +13,7 @@ import type { PaginationMeta } from "@/shared/types/pagination";
 import { splitPhone } from "@/shared/utils/countryCodes";
 import { hasDateRange, type DateRange } from "@/shared/utils/dateRangeFilter";
 import { usePersistedListFilters } from "@/features/savedFilters/hooks/usePersistedListFilters";
+import { usePersistedPagination } from "@/features/savedFilters/hooks/usePersistedPagination";
 import { usePersistedState } from "@/features/savedFilters/hooks/usePersistedState";
 import { extractApiError } from "@/shared/utils/apiError";
 import { WhatsAppService } from "@/features/whatsapp/services/WhatsAppService";
@@ -124,8 +125,9 @@ export default function WhatsAppInbox() {
   // Set once the keyword options have been fetched (or failed), so a saved
   // keyword is only judged against the real list.
   const [keywordsLoaded, setKeywordsLoaded] = useState(false);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  // Page and rows per page are remembered per user on the server, so coming back
+  // from a lead lands on the same page of the same tab.
+  const { page, setPage, pageSize, setPageSize } = usePersistedPagination("whatsapp", { defaultPageSize: DEFAULT_PAGE_SIZE });
 
   const [rows, setRows] = useState<InboxRow[]>([]);
   const [pagination, setPagination] = useState<PaginationMeta>(EMPTY_PAGINATION);
@@ -251,7 +253,7 @@ export default function WhatsAppInbox() {
     return () => {
       cancelled = true;
     };
-  }, [isEnabled, state, search, dateRange, keyword, page, pageSize, refreshKey]);
+  }, [isEnabled, state, search, dateRange, keyword, page, pageSize, refreshKey, setPage]);
 
   // A sync just added chats (the notification bell heard about it): reload the
   // list and counts. Only the list reloads here, because the bell has already
@@ -261,17 +263,17 @@ export default function WhatsAppInbox() {
   const handleSearchChange = useCallback((next: string) => {
     setSearch(next);
     setPage(1);
-  }, [setSearch]);
+  }, [setSearch, setPage]);
 
   const handleKeywordChange = useCallback((next: string) => {
     setView((prev) => ({ ...prev, keyword: next }));
     setPage(1);
-  }, [setView]);
+  }, [setView, setPage]);
 
   const handleDateRangeChange = useCallback((next: DateRange) => {
     setDateRange(next);
     setPage(1);
-  }, [setDateRange]);
+  }, [setDateRange, setPage]);
 
   /** After any change: refresh the list, the counts and the sidebar badge. */
   const afterAction = useCallback(() => {

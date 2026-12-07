@@ -8,9 +8,9 @@ import { LeadService } from "@/features/leads/services/LeadService";
 import type { Lead } from "@/features/leads/types/lead.types";
 import type { FilterCondition } from "@/shared/components/FilterBar";
 import type { PaginationMeta } from "@/shared/types/pagination";
-import type { SortState } from "@/shared/types/sort";
 import { withDateRange } from "@/shared/utils/dateRangeFilter";
 import { usePersistedListFilters } from "@/features/savedFilters/hooks/usePersistedListFilters";
+import { usePersistedPagination } from "@/features/savedFilters/hooks/usePersistedPagination";
 
 const DEFAULT_PAGE_SIZE = 20;
 const EMPTY_PAGINATION: PaginationMeta = {
@@ -40,9 +40,8 @@ function LeadsPageInner() {
   const [leads, setLeads] = useState<Lead[]>([]);
   // Search, filters and date range are remembered per user until cleared.
   const { search, filters, dateRange, setSearch, setFilters, setDateRange } = usePersistedListFilters("leads");
-  const [sort, setSort] = useState<SortState | null>(null);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  // Page, rows per page and sort are remembered per user on the server, so coming back from a record lands on the same page.
+  const { page, setPage, pageSize, setPageSize, sort, setSort } = usePersistedPagination("leads", { defaultPageSize: DEFAULT_PAGE_SIZE });
   const [pagination, setPagination] = useState<PaginationMeta>(EMPTY_PAGINATION);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +52,7 @@ function LeadsPageInner() {
   const handleSearchChange = useCallback((next: string) => {
     setSearch(next);
     setPage(1);
-  }, [setSearch]);
+  }, [setSearch, setPage]);
 
   useEffect(() => {
     let cancelled = false;
@@ -79,7 +78,7 @@ function LeadsPageInner() {
     return () => {
       cancelled = true;
     };
-  }, [page, pageSize, search, filters, dateRange, sort, refreshKey]);
+  }, [page, pageSize, search, filters, dateRange, sort, refreshKey, setPage]);
 
   function showToast(message: string) {
     setToast(message);
